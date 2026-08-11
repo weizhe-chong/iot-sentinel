@@ -4,14 +4,15 @@ import pandas as pd
 import numpy as np
 from pathlib import Path
 
-# Directory containing benign CSV dataset files
-dataset_dir = r"C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT3164\CIC-IoT-DIAD2024\Behaviour Based Feature\Benign"
+# Directory containing benign and attack CSV dataset files
+benign_dataset_dir = r"C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT3164\CIC-IoT-DIAD2024\Behaviour Based Feature\Benign"
+attack_dataset_dir = r"C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT3164\CIC-IoT-DIAD2024\Behaviour Based Feature\Attacks"
 
 # Devices to keep
 selected_devices = ['TP-Link Tapo Camera', 'LIFX Lightbulb', 'Amazon Plug']
 
 
-def filter_benign_files(directory_or_files, selected_devices, include_dst=False, pattern='*.csv', verbose=True):
+def filter_files(directory_or_files, selected_devices, include_dst=False, pattern='*.csv', verbose=True):
     """Parse CSV files and return rows where `selected_devices` appear.
 
     Parameters
@@ -95,9 +96,16 @@ def filter_benign_files(directory_or_files, selected_devices, include_dst=False,
 
 if __name__ == '__main__':
     # Example usage: include both source and destination matches
-    combined = filter_benign_files(dataset_dir, selected_devices, include_dst=True)
-    output_path = Path(__file__).with_name('filtered_benign_devices.csv')
+    # # Benign
+    # combined = filter_files(benign_dataset_dir, selected_devices, include_dst=True)
+    # output_path = Path(__file__).with_name('filtered_benign_devices.csv')
+    # combined.to_csv(output_path, index=False)
+    
+    # Attack
+    combined = filter_files(attack_dataset_dir, selected_devices, include_dst=True)
+    output_path = Path(__file__).with_name('filtered_attack_devices.csv')
     combined.to_csv(output_path, index=False)
+    
     print(f'Saved filtered dataset to: {output_path}')
     print(combined.shape)
     if not combined.empty and 'device' in combined.columns:
