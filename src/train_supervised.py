@@ -74,3 +74,22 @@ print(confusion_matrix(y_test, y_pred))
 # The accuracy is 100%, which is very odd. After checking with AI, 
 # the next step would be to use random forest feature importance
 # to see if any feature is having a high importance but is not network behaviour
+feature_names = ( # Get all feature names
+    model.named_steps['preprocessor'].get_feature_names_out()
+)
+
+importances = ( # Get the importance of all features
+    model.named_steps['classifier'].feature_importances_
+)
+
+feature_importance = ( # Combine the feature names and importances in a series
+    pd.Series(importances, index=feature_names)
+    .sort_values(ascending=False)
+)
+
+print('\nFeature Importance:')
+print('Top 20')
+print(feature_importance.head(20))
+print()
+print('Importance of 0')
+print(feature_importance[feature_importance == 0])
