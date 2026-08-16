@@ -20,7 +20,7 @@ def remove_cols_with_none(df: pd.DataFrame):
     Remove columns where all values are none.
     """
     all_none = df.select_dtypes(['string', 'object']).eq('none').all()
-    return df.loc[:, ~all_none]
+    return df.drop(columns=all_none[all_none].index)
 
 def remove_identification_cols(df: pd.DataFrame):
     """
