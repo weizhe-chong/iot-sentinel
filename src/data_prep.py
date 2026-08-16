@@ -12,13 +12,12 @@ attack_dataset_dir = r"C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT316
 selected_devices = ['TP-Link Tapo Camera', 'LIFX Lightbulb', 'Amazon Plug']
 
 
-def filter_files(directory_or_files, selected_devices, include_dst=False, pattern='*.csv', verbose=True):
-    """Parse CSV files and return rows where `selected_devices` appear.
+def filter_files(directory_or_files, selected_devices, pattern='*.csv', verbose=True):
+    """Parse CSV files and return rows where `selected_devices` appear in the device_mac column.
 
     Parameters
     - directory_or_files: directory path, single file path, glob pattern, or list of file paths
     - selected_devices: iterable of device identifiers to match (values in src/dst columns)
-    - include_dst: if True, keep rows where device appears in `dst` as well as `src`
     - pattern: glob pattern to find CSV files when a directory is provided
 
     Returns a combined pandas DataFrame with an added `device` column (which device matched)
@@ -50,39 +49,17 @@ def filter_files(directory_or_files, selected_devices, include_dst=False, patter
 
         # Find best matching src/dst column names (case-insensitive)
         cols_lower = {c.lower(): c for c in df.columns}
-        src_col = None
-        dst_col = None
-        for name in ('src_mac', 'src ip', 'src_ip'):
-            if name in cols_lower:
-                src_col = cols_lower[name]
-                break
-        for name in ('dst_mac', 'dst ip', 'dst_ip'):
-            if name in cols_lower:
-                dst_col = cols_lower[name]
-                break
-
-        if src_col is None:
+        device_col = cols_lower.get('device_mac')
+        if device_col is None:
             if verbose:
-                print(f"file {f} has no src-like column, skipping")
+                print(f"file {f} has no device_mac-like column, skipping")
             continue
-        if dst_col is None:
-            # ensure dst column exists so vectorized code can run
-            df['dst_mac'] = None
-            dst_col = 'dst_mac'
 
-        mask_src = df[src_col].isin(selected_devices)
-        if include_dst:
-            mask_dst = df[dst_col].isin(selected_devices)
-            mask = mask_src | mask_dst
-        else:
-            mask = mask_src
-
+        mask = df[device_col].isin(selected_devices)
         df_filtered = df[mask].copy()
-        # Vectorized device label: prefer src match, otherwise dst match
-        df_filtered['device'] = np.where(df_filtered[src_col].isin(selected_devices),
-                                         df_filtered[src_col],
-                                         np.where(df_filtered[dst_col].isin(selected_devices), df_filtered[dst_col], None))
+        df_filtered['device'] = df_filtered[device_col]
         df_filtered['source_file'] = str(f)
+        
         dfs.append(df_filtered)
         if verbose:
             print(f"Processed {f}: kept {len(df_filtered)} rows")
@@ -95,16 +72,15 @@ def filter_files(directory_or_files, selected_devices, include_dst=False, patter
 
 
 if __name__ == '__main__':
-    # Example usage: include both source and destination matches
-    # # Benign
-    # combined = filter_files(benign_dataset_dir, selected_devices, include_dst=True)
-    # output_path = Path(__file__).with_name('filtered_benign_devices.csv')
-    # combined.to_csv(output_path, index=False)
+    # Benign
+    combined = filter_files(benign_dataset_dir, selected_devices)
+    output_path = Path(__file__).with_name('filtered_benign_devices.csv')
+    combined.to_csv(output_path, index=False)
     
     # Attack
-    combined = filter_files(attack_dataset_dir, selected_devices, include_dst=True)
-    output_path = Path(__file__).with_name('filtered_attack_devices.csv')
-    combined.to_csv(output_path, index=False)
+    # combined = filter_files(attack_dataset_dir, selected_devices)
+    # output_path = Path(__file__).with_name('filtered_attack_devices.csv')
+    # combined.to_csv(output_path, index=False)
     
     print(f'Saved filtered dataset to: {output_path}')
     print(combined.shape)
