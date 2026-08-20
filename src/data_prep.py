@@ -6,7 +6,7 @@ from pathlib import Path
 
 # Directory containing benign and attack CSV dataset files
 benign_dataset_dir = r"C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT3164\CIC-IoT-DIAD2024\Behaviour Based Feature\Benign"
-attack_dataset_dir = r"C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT3164\CIC-IoT-DIAD2024\Behaviour Based Feature\Attacks"
+attack_dataset_dir = r"C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT3164\CIC-IoT-DIAD2024\Behaviour Based Feature\Attacks\Chosen attacks"
 
 # Devices to keep
 selected_devices = ['TP-Link Tapo Camera', 'LIFX Lightbulb', 'Amazon Plug']
@@ -47,7 +47,6 @@ def filter_files(directory_or_files, selected_devices, pattern='*.csv', verbose=
                 print(f"Skipping {f}: {e}")
             continue
 
-        # Find best matching src/dst column names (case-insensitive)
         cols_lower = {c.lower(): c for c in df.columns}
         device_col = cols_lower.get('device_mac')
         if device_col is None:
@@ -73,14 +72,14 @@ def filter_files(directory_or_files, selected_devices, pattern='*.csv', verbose=
 
 if __name__ == '__main__':
     # Benign
-    combined = filter_files(benign_dataset_dir, selected_devices)
-    output_path = Path(__file__).with_name('filtered_benign_devices.csv')
-    combined.to_csv(output_path, index=False)
+    # combined = filter_files(benign_dataset_dir, selected_devices)
+    # output_path = Path(__file__).with_name('filtered_benign_devices.csv')
+    # combined.to_csv(output_path, index=False)
     
     # Attack
-    # combined = filter_files(attack_dataset_dir, selected_devices)
-    # output_path = Path(__file__).with_name('filtered_attack_devices.csv')
-    # combined.to_csv(output_path, index=False)
+    combined = filter_files(attack_dataset_dir, selected_devices)
+    output_path = Path(__file__).with_name('filtered_attack_devices.csv')
+    combined.to_csv(output_path, index=False)
     
     print(f'Saved filtered dataset to: {output_path}')
     print(combined.shape)
