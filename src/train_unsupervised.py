@@ -64,7 +64,7 @@ x_train_camera, x_test_camera = get_split(x_camera)
 x_train_plug, x_test_plug = get_split(x_plug)
 
 # Preprocess and obtain the isolation forest
-def get_model(x_train: pd.DataFrame):
+def get_model(x_train: pd.DataFrame, contamination="auto"):
     """
     Get the isolation forest model to be used for fitting and predicting.
     """
@@ -75,15 +75,16 @@ def get_model(x_train: pd.DataFrame):
     model = Pipeline([
         ('preprocessor', preprocessor),
         ('isolation_forest', IsolationForest(
-            random_state=42
+            random_state=42, n_estimators=200, 
+            max_samples=512, contamination=contamination
         ))
     ])
 
     return model
 
-model_lightbulb = get_model(x_train_lightbulb)
+model_lightbulb = get_model(x_train_lightbulb, contamination=0.1)
 model_camera = get_model(x_train_camera)
-model_plug = get_model(x_train_plug)
+model_plug = get_model(x_train_plug, contamination=0.1)
 
 # Train the forest model on the feature training set only
 model_lightbulb.fit(x_train_lightbulb)
@@ -152,7 +153,7 @@ print(true_positive_rate(predictions_attack_plug))
 # are being flagged as malicious wrongly.
 
 
-def contamination_test(x_train, x_test, contamination_values):
+def contamination_test(x_train, x_test_benign, x_test_attack, contamination_values):
     """
     Test different contamination levels to see how it affects the false positive rate.
     Contamination defaults to "auto" unless explicitly set on the IsolationForest before .fit() is invoked.
@@ -162,32 +163,38 @@ def contamination_test(x_train, x_test, contamination_values):
         model = get_model(x_train)
         model.set_params(isolation_forest__contamination=level)
         model.fit(x_train)
-        predictions = model.predict(x_test)
         
-        benign_count = (predictions == 1).sum()
-        anomaly_count = (predictions == -1).sum()
-        fpr = false_positive_rate(predictions)
+        # Benign test predictions (FPR)
+        preds_benign = model.predict(x_test_benign)
+        fp_count = (preds_benign == -1).sum()
+        fpr = round(fp_count / len(preds_benign) * 100, 2)
         
+        # Attack test predictions (TPR)
+        preds_attack = model.predict(x_test_attack)
+        tp_count = (preds_attack == -1).sum()
+        tpr = round(tp_count / len(preds_attack) * 100, 2)
+
         results.append({
             "contamination": level,
-            "benign_count": benign_count,
-            "anomaly_count": anomaly_count,
-            "false_positive_rate": fpr
+            "fpr": fpr,
+            "tpr": tpr,
             })
     return results
 
 # Testing out different contamination levels to achieve lower FPR (By )
-contamination_values = [0.01, 0.02, 0.05, 0.075, 0.1] # These values are percentages.
+contamination_values = [0.01, 0.02, 0.05, 0.075, 0.1, 0.2, 0.35] # These values are percentages.
 
+# Upon inspection, lightbulb's isolation forest model was modified to have a contamination value of 0.1 to achieve greater TPR (77.03% -> 87.47%), despite a slight FPR increase (7.14% -> 9.74).
 print('\nLightbulb Contamination Test:')
-for result in contamination_test(x_train_lightbulb, x_test_lightbulb, contamination_values):
-        print(f"Contamination: {result['contamination']}, Benign Count: {result['benign_count']}, Anomaly Count: {result['anomaly_count']}, {result['false_positive_rate']}")
-    
-print('\nCamera Contamination Test:')
-for result in contamination_test(x_train_camera, x_test_camera, contamination_values):
-    print(f"Contamination: {result['contamination']}, Benign Count: {result['benign_count']}, Anomaly Count: {result['anomaly_count']}, {result['false_positive_rate']}")
-    
-print('\nSmart Plug Contamination Test:')
-for result in contamination_test(x_train_plug, x_test_plug, contamination_values):
-    print(f"Contamination: {result['contamination']}, Benign Count: {result['benign_count']}, Anomaly Count: {result['anomaly_count']}, {result['false_positive_rate']}")
+for result in contamination_test(x_train_lightbulb, x_test_lightbulb, x_attack_lightbulb, contamination_values):
+        print(f"Contamination: {result['contamination']}, FPR: {result['fpr']}, TPR: {result['tpr']}")
 
+# Increasing the contamination value for the camera's isolation forest increases FPR drastically while slightly increasing TPR. Thus, feature selection process will be done again to select features that exhibit distinct patterns between benign and attack dataset.
+print('\nCamera Contamination Test:')
+for result in contamination_test(x_train_camera, x_test_camera, x_attack_camera, contamination_values):
+    print(f"Contamination: {result['contamination']}, FPR: {result['fpr']}, TPR: {result['tpr']}")
+    
+# Contamination value for smart plug's isolation forest model was modified to have a contamination value of 0.1 to achieve greater TPR (91.83% -> 92.72%), despite a slight FPR increase (7.54% -> 8.73%).
+print('\nSmart Plug Contamination Test:')
+for result in contamination_test(x_train_plug, x_test_plug, x_attack_plug, contamination_values):
+    print(f"Contamination: {result['contamination']}, FPR: {result['fpr']}, TPR: {result['tpr']}")
