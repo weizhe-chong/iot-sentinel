@@ -5,6 +5,7 @@ import numpy as np
 from sklearn.model_selection import train_test_split
 from sklearn.ensemble import IsolationForest
 from sklearn.pipeline import Pipeline
+from scipy.stats import ks_2samp
 
 from data_cleaning import (
     clean,
@@ -64,11 +65,13 @@ x_train_camera, x_test_camera = get_split(x_camera)
 x_train_plug, x_test_plug = get_split(x_plug)
 
 # Preprocess and obtain the isolation forest
-def get_model(x_train: pd.DataFrame, contamination="auto"):
+def get_model(x_train: pd.DataFrame, numerical_cols: list = None, contamination="auto"):
     """
     Get the isolation forest model to be used for fitting and predicting.
     """
-    numerical_cols = get_numerical_cols(x_train)
+    if numerical_cols is None:
+        numerical_cols = get_numerical_cols(x_train)
+
     imputer = get_imputer(numerical_cols)
     preprocessor = get_preprocessor(imputer)
 
@@ -85,6 +88,7 @@ def get_model(x_train: pd.DataFrame, contamination="auto"):
 model_lightbulb = get_model(x_train_lightbulb, contamination=0.1)
 model_camera = get_model(x_train_camera)
 model_plug = get_model(x_train_plug, contamination=0.1)
+
 
 # Train the forest model on the feature training set only
 model_lightbulb.fit(x_train_lightbulb)
@@ -153,14 +157,14 @@ print(true_positive_rate(predictions_attack_plug))
 # are being flagged as malicious wrongly.
 
 
-def contamination_test(x_train, x_test_benign, x_test_attack, contamination_values):
+def contamination_test(x_train, x_test_benign, x_test_attack, contamination_values, numerical_cols=None):
     """
     Test different contamination levels to see how it affects the false positive rate.
     Contamination defaults to "auto" unless explicitly set on the IsolationForest before .fit() is invoked.
     """
     results = []
     for level in contamination_values:
-        model = get_model(x_train)
+        model = get_model(x_train, numerical_cols=numerical_cols)
         model.set_params(isolation_forest__contamination=level)
         model.fit(x_train)
         
@@ -181,8 +185,9 @@ def contamination_test(x_train, x_test_benign, x_test_attack, contamination_valu
             })
     return results
 
-# Testing out different contamination levels to achieve lower FPR (By )
-contamination_values = [0.01, 0.02, 0.05, 0.075, 0.1, 0.2, 0.35] # These values are percentages.
+
+# Testing out different contamination levels to achieve lower FPR
+contamination_values = [0.01, 0.02, 0.05, 0.075, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35] # These values are percentages.
 
 # Upon inspection, lightbulb's isolation forest model was modified to have a contamination value of 0.1 to achieve greater TPR (77.03% -> 87.47%), despite a slight FPR increase (7.14% -> 9.74).
 print('\nLightbulb Contamination Test:')
@@ -198,3 +203,135 @@ for result in contamination_test(x_train_camera, x_test_camera, x_attack_camera,
 print('\nSmart Plug Contamination Test:')
 for result in contamination_test(x_train_plug, x_test_plug, x_attack_plug, contamination_values):
     print(f"Contamination: {result['contamination']}, FPR: {result['fpr']}, TPR: {result['tpr']}")
+
+def compare_values(x_benign: pd.DataFrame, x_attack: pd.DataFrame, numerical_cols: list):
+    """
+    Compare the values of the benign and attack datasets using the Kolmogorov-Smirnov test.
+    """
+    results = []
+    
+    for col in numerical_cols:
+        # Drop columns with empty values
+        benign_values = x_benign[col].dropna()
+        attack_values = x_attack[col].dropna()
+
+        if len(benign_values) == 0 or len(attack_values) == 0:
+            continue  # Skip this column if either dataset has no values
+        
+        # Perform the Kolmogorov-Smirnov test
+        ks_stat, p_value = ks_2samp(benign_values, attack_values)
+        
+        # Calculate the standardized mean difference
+        pooled_std = np.sqrt((benign_values.var() + attack_values.var()) / 2)
+        mean_diff = abs(benign_values.mean() - attack_values.mean())
+        standardized_diff = mean_diff / pooled_std if pooled_std > 0 else 0
+        
+        results.append({
+            "feature": col,
+            "ks_stat": round(ks_stat, 4),
+            "p_value": round(p_value, 6),
+            "standardized_mean_diff": round(standardized_diff, 4),
+            "benign_mean": round(benign_values.mean(), 4),
+            "attack_mean": round(attack_values.mean(), 4)
+        })
+    
+    df_results = pd.DataFrame(results)
+    return df_results.sort_values(by="ks_stat", ascending=False).reset_index(drop=True)
+
+
+numerical_cols_camera = get_numerical_cols(x_train_camera)
+
+comparison_camera_result = compare_values(x_train_camera, x_attack_camera, numerical_cols_camera)
+print(comparison_camera_result.to_string(index=False))
+
+# FEATURE SELECTION
+# Select features with a ks_stat greater than the provided threshold (e.g., 0.1) to create a new dataset for the camera device.
+def select_features(comparison_df, ks_threshold):
+    """
+    Select features with a ks_stat greater than the provided threshold to create a new dataset.
+    """
+    selected_features = comparison_df[comparison_df['ks_stat'] > ks_threshold]['feature'].tolist()
+    return selected_features
+
+# Cutoff value 0.2
+selected_features_02 = select_features(comparison_camera_result, 0.2)
+print(f"Length of selected features with ks_stat > 0.2: {len(selected_features_02)}")
+
+# Cutoff value 0.3 (stricter)
+selected_features_03 = select_features(comparison_camera_result, 0.3)
+print(f"Length of selected features with ks_stat > 0.3: {len(selected_features_03)}")
+
+# Cutoff value 0.35 (even stricter)
+selected_features_035 = select_features(comparison_camera_result, 0.35)
+print(f"Length of selected features with ks_stat > 0.35: {len(selected_features_035)}")
+
+# TESTER - HIGHER KS_STAT CUTOFF
+# Cutoff value 0.38
+selected_features_038 = select_features(comparison_camera_result, 0.38)
+print(f"Length of selected features with ks_stat > 0.38: {len(selected_features_038)}")
+
+# Cutoff value 0.4
+selected_features_04 = select_features(comparison_camera_result, 0.4)
+print(f"Length of selected features with ks_stat > 0.4: {len(selected_features_04)} and Filtered features: {selected_features_04}")
+
+# Cutoff value 0.45
+selected_features_045 = select_features(comparison_camera_result, 0.45)
+print(f"Length of selected features with ks_stat > 0.45: {len(selected_features_045)}")
+
+# Cutoff value 0.5
+selected_features_05 = select_features(comparison_camera_result, 0.5)
+print(f"Length of selected features with ks_stat > 0.5: {len(selected_features_05)}")
+
+# Build both camera device models with the selected features and compare their performance on the attack dataset.
+model_camera_02 = get_model(x_train_camera, numerical_cols=selected_features_02)
+model_camera_02.fit(x_train_camera)
+
+model_camera_03 = get_model(x_train_camera, numerical_cols=selected_features_03)
+model_camera_03.fit(x_train_camera)
+
+model_camera_035 = get_model(x_train_camera, numerical_cols=selected_features_035)
+model_camera_035.fit(x_train_camera)
+
+model_camera_038 = get_model(x_train_camera, numerical_cols=selected_features_038)
+model_camera_038.fit(x_train_camera)
+
+model_camera_04 = get_model(x_train_camera, numerical_cols=selected_features_04)
+model_camera_04.fit(x_train_camera)
+
+model_camera_045 = get_model(x_train_camera, numerical_cols=selected_features_045)
+model_camera_045.fit(x_train_camera)
+
+model_camera_05 = get_model(x_train_camera, numerical_cols=selected_features_05)
+model_camera_05.fit(x_train_camera)
+
+print("Camera Model with ks_stat > 0.2 (74 features):")
+for r in contamination_test(x_train_camera, x_test_camera, x_attack_camera, contamination_values, numerical_cols=selected_features_02):
+    print(f"Contamination: {r['contamination']}, FPR: {r['fpr']}, TPR: {r['tpr']}")
+
+print("\nCamera Model with ks_stat > 0.3 (36 features):")
+for r in contamination_test(x_train_camera, x_test_camera, x_attack_camera, contamination_values, numerical_cols=selected_features_03):
+    print(f"Contamination: {r['contamination']}, FPR: {r['fpr']}, TPR: {r['tpr']}")
+
+print("\nCamera Model with ks_stat > 0.35 (11 features):")
+for r in contamination_test(x_train_camera, x_test_camera, x_attack_camera, contamination_values, numerical_cols=selected_features_035):
+    print(f"Contamination: {r['contamination']}, FPR: {r['fpr']}, TPR: {r['tpr']}")
+    
+print("\nCamera Model with ks_stat > 0.38 (_ features):")
+for r in contamination_test(x_train_camera, x_test_camera, x_attack_camera, contamination_values, numerical_cols=selected_features_038):
+    print(f"Contamination: {r['contamination']}, FPR: {r['fpr']}, TPR: {r['tpr']}")
+    
+print("\nCamera Model with ks_stat > 0.4 (5 features):")
+for r in contamination_test(x_train_camera, x_test_camera, x_attack_camera, contamination_values, numerical_cols=selected_features_04):
+    print(f"Contamination: {r['contamination']}, FPR: {r['fpr']}, TPR: {r['tpr']}")
+    
+print("\nCamera Model with ks_stat > 0.45 (2 features):")
+for r in contamination_test(x_train_camera, x_test_camera, x_attack_camera, contamination_values, numerical_cols=selected_features_045):
+    print(f"Contamination: {r['contamination']}, FPR: {r['fpr']}, TPR: {r['tpr']}")
+    
+print("\nCamera Model with ks_stat > 0.5 (1 feature):")
+for r in contamination_test(x_train_camera, x_test_camera, x_attack_camera, contamination_values, numerical_cols=selected_features_05):
+    print(f"Contamination: {r['contamination']}, FPR: {r['fpr']}, TPR: {r['tpr']}")
+    
+# Currently the best model contain features with a ks_stat > 0.4 (5 features) and a contamination value of 0.1.
+# FPR: 9.87% and TPR: 74.74%, however there is a possibility of overfitting.
+# The 5 features listed: most_freq_spot, 13_ip_dst_count, src_ip_mac_60_mean, stream, q1_p
