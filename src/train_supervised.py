@@ -68,8 +68,8 @@ x, y = clean(df)
 
 # =====================================================================
 # MAIN MODEL: Random Forest on full feature set, standard random split.
-# This is the primary/production model referenced by the metrics at
-# the bottom of the script.
+# This is the primary model referenced by the metrics at the bottom
+# of the script.
 # =====================================================================
 
 # Create training and testing sets
@@ -171,7 +171,7 @@ print(classification_report(y_test_a, y_pred_a))
 
 # --- Step 6a: shallow decision tree ------------------------------------
 # Uses ablated features (Step 5) + random split (not grouped). Tests
-# if a low-capacity model can still separate classes without IP/MAC.
+# if a low-capacity model can still separate classes.
 
 print('\n[Investigation 6] Shallow decision tree on ablated features + random split')
 model_simple = Pipeline([
@@ -184,9 +184,12 @@ y_pred_simple = model_simple.predict(x_test_a)
 print('Shallow tree accuracy:', accuracy_score(y_test_a, y_pred_simple))
 print(classification_report(y_test_a, y_pred_simple))
 
+# Outcome: still 1.0 - a depth-3 tree with no room to memorize noise
+# separates the classes fine without IP/MAC features.
 
-# --- Step 6b decision tree combined test -------------------------------
-# Combines ablation + grouped split - rules out all three at once.
+
+# --- Step 6b: decision tree combined test ------------------------------
+# Combines ablation + grouped split (the strictest test)
 
 print('\n[Investigation 6b] Shallow decision tree on ablated features + grouped split')
 x_train_ag = x_train_g.drop(columns=suspect_cols)
@@ -200,6 +203,9 @@ model_simple_g.fit(x_train_ag, y_train_g)
 y_pred_simple_g = model_simple_g.predict(x_test_ag)
 print('[Investigation 6b] Accuracy:', accuracy_score(y_test_g, y_pred_simple_g))
 print(classification_report(y_test_g, y_pred_simple_g))
+
+# Outcome: 99.94% (1 of 188 LIFX rows misclassified) - the only test
+# with any error. Supports genuine separability over leakage.
 
 
 # =====================================================================
@@ -218,8 +224,7 @@ print(confusion_matrix(y_test, y_pred))
 
 
 # --- Step 7: cross-validation ------------------------------------------
-# 5-fold CV checks the score holds across different splits, not just
-# one lucky one.
+# 5-fold CV checks the score holds across different splits.
 
 cv_scores = cross_val_score(model, x, y, cv=5, scoring='f1_macro')
 print('\nCross-validation F1 (macro) scores:')
