@@ -253,85 +253,76 @@ def select_features(comparison_df, ks_threshold):
     selected_features = comparison_df[comparison_df['ks_stat'] > ks_threshold]['feature'].tolist()
     return selected_features
 
-# Cutoff value 0.2
-selected_features_02 = select_features(comparison_camera_result, 0.2)
-print(f"Length of selected features with ks_stat > 0.2: {len(selected_features_02)}")
-
-# Cutoff value 0.3 (stricter)
-selected_features_03 = select_features(comparison_camera_result, 0.3)
-print(f"Length of selected features with ks_stat > 0.3: {len(selected_features_03)}")
-
-# Cutoff value 0.35 (even stricter)
-selected_features_035 = select_features(comparison_camera_result, 0.35)
-print(f"Length of selected features with ks_stat > 0.35: {len(selected_features_035)}")
-
-# TESTER - HIGHER KS_STAT CUTOFF
-# Cutoff value 0.38
-selected_features_038 = select_features(comparison_camera_result, 0.38)
-print(f"Length of selected features with ks_stat > 0.38: {len(selected_features_038)}")
-
-# Cutoff value 0.4
-selected_features_04 = select_features(comparison_camera_result, 0.4)
-print(f"Length of selected features with ks_stat > 0.4: {len(selected_features_04)} and Filtered features: {selected_features_04}")
-
-# Cutoff value 0.45
-selected_features_045 = select_features(comparison_camera_result, 0.45)
-print(f"Length of selected features with ks_stat > 0.45: {len(selected_features_045)}")
-
 # Cutoff value 0.5
 selected_features_05 = select_features(comparison_camera_result, 0.5)
 print(f"Length of selected features with ks_stat > 0.5: {len(selected_features_05)}")
 
+# Cutoff value 0.6
+selected_features_06 = select_features(comparison_camera_result, 0.6)
+print(f"Length of selected features with ks_stat > 0.6: {len(selected_features_06)}")
+
+# Cutoff value 0.65
+selected_features_065 = select_features(comparison_camera_result, 0.65)
+print(f"Length of selected features with ks_stat > 0.65: {len(selected_features_065)}")
+
+# Cutoff value 0.70
+selected_features_070 = select_features(comparison_camera_result, 0.70)
+print(f"Length of selected features with ks_stat > 0.70: {len(selected_features_070)}")
+
+# Cutoff value 0.75
+selected_features_075 = select_features(comparison_camera_result, 0.75)
+print(f"Length of selected features with ks_stat > 0.75: {len(selected_features_075)}")
+
+# Cutoff value 0.80
+selected_features_080 = select_features(comparison_camera_result, 0.80)
+print(f"Length of selected features with ks_stat > 0.80: {len(selected_features_080)}")
+
 # Build both camera device models with the selected features and compare their performance on the attack dataset.
-model_camera_02 = get_model(x_train_camera, numerical_cols=selected_features_02)
-model_camera_02.fit(x_train_camera)
-
-model_camera_03 = get_model(x_train_camera, numerical_cols=selected_features_03)
-model_camera_03.fit(x_train_camera)
-
-model_camera_035 = get_model(x_train_camera, numerical_cols=selected_features_035)
-model_camera_035.fit(x_train_camera)
-
-model_camera_038 = get_model(x_train_camera, numerical_cols=selected_features_038)
-model_camera_038.fit(x_train_camera)
-
-model_camera_04 = get_model(x_train_camera, numerical_cols=selected_features_04)
-model_camera_04.fit(x_train_camera)
-
-model_camera_045 = get_model(x_train_camera, numerical_cols=selected_features_045)
-model_camera_045.fit(x_train_camera)
-
 model_camera_05 = get_model(x_train_camera, numerical_cols=selected_features_05)
 model_camera_05.fit(x_train_camera)
 
-print("Camera Model with ks_stat > 0.2 (74 features):")
-for r in contamination_test(x_train_camera, x_test_camera, x_attack_camera, contamination_values, numerical_cols=selected_features_02):
-    print(f"Contamination: {r['contamination']}, FPR: {r['fpr']}, TPR: {r['tpr']}")
+model_camera_06 = get_model(x_train_camera, numerical_cols=selected_features_06)
+model_camera_06.fit(x_train_camera)
 
-print("\nCamera Model with ks_stat > 0.3 (36 features):")
-for r in contamination_test(x_train_camera, x_test_camera, x_attack_camera, contamination_values, numerical_cols=selected_features_03):
-    print(f"Contamination: {r['contamination']}, FPR: {r['fpr']}, TPR: {r['tpr']}")
+model_camera_065 = get_model(x_train_camera, numerical_cols=selected_features_065)
+model_camera_065.fit(x_train_camera)
 
-print("\nCamera Model with ks_stat > 0.35 (11 features):")
-for r in contamination_test(x_train_camera, x_test_camera, x_attack_camera, contamination_values, numerical_cols=selected_features_035):
-    print(f"Contamination: {r['contamination']}, FPR: {r['fpr']}, TPR: {r['tpr']}")
+model_camera_070 = get_model(x_train_camera, numerical_cols=selected_features_070)
+model_camera_070.fit(x_train_camera)
+
+model_camera_075 = get_model(x_train_camera, numerical_cols=selected_features_075)
+model_camera_075.fit(x_train_camera)
+
+model_camera_080 = get_model(x_train_camera, numerical_cols=selected_features_080)
+model_camera_080.fit(x_train_camera)
+
     
-print("\nCamera Model with ks_stat > 0.38 (_ features):")
-for r in contamination_test(x_train_camera, x_test_camera, x_attack_camera, contamination_values, numerical_cols=selected_features_038):
-    print(f"Contamination: {r['contamination']}, FPR: {r['fpr']}, TPR: {r['tpr']}")
-    
-print("\nCamera Model with ks_stat > 0.4 (5 features):")
-for r in contamination_test(x_train_camera, x_test_camera, x_attack_camera, contamination_values, numerical_cols=selected_features_04):
-    print(f"Contamination: {r['contamination']}, FPR: {r['fpr']}, TPR: {r['tpr']}")
-    
-print("\nCamera Model with ks_stat > 0.45 (2 features):")
-for r in contamination_test(x_train_camera, x_test_camera, x_attack_camera, contamination_values, numerical_cols=selected_features_045):
-    print(f"Contamination: {r['contamination']}, FPR: {r['fpr']}, TPR: {r['tpr']}")
-    
-print("\nCamera Model with ks_stat > 0.5 (1 feature):")
+print("\nCamera Model with ks_stat > 0.5:")
 for r in contamination_test(x_train_camera, x_test_camera, x_attack_camera, contamination_values, numerical_cols=selected_features_05):
     print(f"Contamination: {r['contamination']}, FPR: {r['fpr']}, TPR: {r['tpr']}")
     
-# Currently the best model contain features with a ks_stat > 0.4 (5 features) and a contamination value of 0.1.
-# FPR: 9.87% and TPR: 74.74%, however there is a possibility of overfitting.
-# The 5 features listed: most_freq_spot, 13_ip_dst_count, src_ip_mac_60_mean, stream, q1_p
+print("\nCamera Model with ks_stat > 0.6:")
+for r in contamination_test(x_train_camera, x_test_camera, x_attack_camera, contamination_values, numerical_cols=selected_features_06):
+    print(f"Contamination: {r['contamination']}, FPR: {r['fpr']}, TPR: {r['tpr']}")
+    
+print("\nCamera Model with ks_stat > 0.65:")
+for r in contamination_test(x_train_camera, x_test_camera, x_attack_camera, contamination_values, numerical_cols=selected_features_065):
+    print(f"Contamination: {r['contamination']}, FPR: {r['fpr']}, TPR: {r['tpr']}")
+    
+print("\nCamera Model with ks_stat > 0.70:")
+for r in contamination_test(x_train_camera, x_test_camera, x_attack_camera, contamination_values, numerical_cols=selected_features_070):
+    print(f"Contamination: {r['contamination']}, FPR: {r['fpr']}, TPR: {r['tpr']}")
+    
+print("\nCamera Model with ks_stat > 0.75:")
+for r in contamination_test(x_train_camera, x_test_camera, x_attack_camera, contamination_values, numerical_cols=selected_features_075):
+    print(f"Contamination: {r['contamination']}, FPR: {r['fpr']}, TPR: {r['tpr']}")
+    
+print("\nCamera Model with ks_stat > 0.80:")
+for r in contamination_test(x_train_camera, x_test_camera, x_attack_camera, contamination_values, numerical_cols=selected_features_080):
+    print(f"Contamination: {r['contamination']}, FPR: {r['fpr']}, TPR: {r['tpr']}")
+    
+# UPDATE: There isn't a ks_Stat and contamination value that balanced off Camera device's TPR and FPR. Thus, the Camera device's Isolation Forest model require additional testing for more extensive feature selection process.
+# Lightbulb and Smart Plug devices have been tested and their Isolation Forest models have been modified to achieve a better balance between TPR and FPR.
+
+# Lightbulb: Contamination value of 0.1, TPR: 86.49%, FPR: 9.74%
+# Smart Plug: Contamination value of 0.1, TPR: 98.66%, FPR: 8.73%
