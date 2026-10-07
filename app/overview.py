@@ -1,9 +1,9 @@
 import streamlit as st
 from db import get_db_connection
-import pandas as pd
 import matplotlib.pyplot as plt
 from matplotlib.ticker import MaxNLocator
 import matplotlib.dates as mdates
+import seaborn as sns
 
 st.title('Overview')
 st.caption('**Real-time IoT device monitoring and traffic anomaly detection.**')
@@ -15,24 +15,24 @@ total_devices, identified_devices, unknown_devices, total_anomalies = st.columns
 
 conn = get_db_connection()
 
-def show_metric_box(description, query, material_icon):
+def show_metric_box(description, query, material_icon, color):
     """
     Implement the container that displays one relevant metric.
     """
     text, icon = st.columns([3,1])
     text.write(description)
     df = conn.query(query, ttl='10m')
-    text.subheader(df.iloc[0,0], anchor=False)
-    icon.header(f':material/{material_icon}:')
+    text.subheader(f':{color}[{df.iloc[0,0]}]', anchor=False)
+    icon.header(f':{color}[:material/{material_icon}:]')
     return text
 
 with total_devices:
-    show_metric_box('Total Devices', 'select count(device_id) from devices;', 'devices')
+    show_metric_box('Total Devices', 'select count(device_id) from devices;', 'devices', 'blue')
 
 with identified_devices:
     text = show_metric_box('Identified Devices', 
                     'select count(device_id) from devices where device_name is not null;',
-                    'identity_platform')
+                    'identity_platform', 'green')
 
     classification_rate = conn.query(
         'select count(device_id) filter (where device_name is not null)/' \
@@ -54,10 +54,10 @@ with identified_devices:
 with unknown_devices:
     show_metric_box('Unknown Devices',
                     'select count(device_id) from devices where device_name is null;',
-                    'not_listed_location')
+                    'not_listed_location', 'orange')
 
 with total_anomalies:
-    show_metric_box('Anomalies', 'select count(anomaly_id) from anomalies;', 'warning')
+    show_metric_box('Anomalies', 'select count(anomaly_id) from anomalies;', 'warning', 'red')
 
 network_trend = st.container(border=True)
 
@@ -71,8 +71,20 @@ with network_trend:
 
     traffic = conn.query("select date_trunc('day', timestamp) as date_day, count(timestamp) as traffic_count " \
                         "from traffic group by date_trunc('day', timestamp) order by date_day;")
-    fig, ax = plt.subplots(figsize=(8, 4))
-    ax.plot(traffic.date_day, traffic.traffic_count, '.-', c='forestgreen')
+    fig, ax = plt.subplots(figsize=(12, 6))
+
+    # Histogram of traffic counts by time
+    sns.histplot(traffic, x='date_day', weights='traffic_count', ax=ax, discrete=True, color='steelblue')
+
+    # Calculate the moving mean of 3 time units
+    traffic['smoothed_count'] = traffic.traffic_count.rolling(3, 1, True).mean()
+
+    # Plot the 3-day mean as a line chart
+    sns.lineplot(traffic, x='date_day', y='smoothed_count', ax=ax, color='indigo', label='3-Day Trend',
+                 linewidth=2.5)
+
+    # Remove x and y axes labels
+    ax.set(xlabel=None, ylabel=None)
 
     # Make all y-axis tick labels integers only
     ax.yaxis.set_major_locator(MaxNLocator(integer=True))
