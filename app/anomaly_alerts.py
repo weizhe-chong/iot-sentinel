@@ -3,6 +3,7 @@ from db import get_db_connection
 from overview import show_metric_box
 import matplotlib.pyplot as plt
 from matplotlib.ticker import MaxNLocator
+import seaborn as sns
 
 st.title('Anomaly Alerts')
 st.caption('**Monitor and triage abnormal traffic patterns'
@@ -46,15 +47,16 @@ with anomalies_trend:
         'count(anomaly_score) as anomaly_count from anomalies a ' \
         'right outer join devices d on d.device_id = a.device_id ' \
         'group by d.device_id, device_name;')
-    fig, ax = plt.subplots(figsize=(8, 4))
+    fig, ax = plt.subplots(figsize=(12, 6), dpi=300)
 
     # Create a bar graph based on the number of anomalies for each device
-    ax.bar(anomalies.device_name, anomalies.anomaly_count, color='forestgreen')
+    sns.barplot(anomalies, x='device_name', y='anomaly_count', ax=ax)
 
     # Ensure y-axis ticker labels must be integer
     ax.yaxis.set_major_locator(MaxNLocator(integer=True))
 
     # Add label for x-axis with comfortable padding
-    ax.set_xlabel('Device', labelpad=10.0)
+    ax.set_xlabel('Device', labelpad=10.0, weight='bold')
+    ax.set_ylabel('')
     st.pyplot(fig)
     
