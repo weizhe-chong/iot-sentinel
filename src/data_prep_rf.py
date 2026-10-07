@@ -32,7 +32,9 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 from data_prep import filter_files
 
 RANDOM_SEED = 42
-RAW_DIR = PROJECT_ROOT / "data" / "raw"
+# Modification: Using my own local directory for the raw data files. - Asher
+RAW_DIR = Path(r"C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT3164\CIC-IoT-DIAD2024\Behaviour Based Feature\Benign\Training")
+#RAW_DIR = PROJECT_ROOT / "data" / "raw"
 FILTERED_3_DEVICE_CSV = PROJECT_ROOT / "data" / "filtered_benign_devices.csv"
 PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
 
@@ -63,7 +65,9 @@ def exploration():
     # Devices available for 'Unknown' pool: 69
     # Row count range across them: 9 to 463361
     # Median rows per other-device: 4543
-    raw_files = sorted(RAW_DIR.glob("BenignTraffic*.csv"))
+    # Modification: Using my own local directory for the raw data files. - Asher
+    raw_files = sorted(RAW_DIR.glob("*.csv"))
+    #raw_files = sorted(RAW_DIR.glob("BenignTraffic*.csv"))
     print(f"Raw files found: {[f.name for f in raw_files]}")
 
     counts = pd.Series(dtype=int)
@@ -95,7 +99,9 @@ def main():
 
     # Step 1: get the list of every "other" device across all raw files
     all_devices = set()
-    for f in sorted(RAW_DIR.glob("BenignTraffic*.csv")):
+    # Modification: Using my own local directory for the raw data files. - Asher
+    for f in sorted(RAW_DIR.glob("*.csv")):
+    #for f in sorted(RAW_DIR.glob("BenignTraffic*.csv")):
         all_devices.update(pd.read_csv(f, usecols=[DEVICE_COL])[DEVICE_COL].unique())
     other_devices = sorted(all_devices - set(TARGET_DEVICES))
 
@@ -148,7 +154,9 @@ def main():
           f"({rows_per_device:,} rows/device across {len(train_devices)} devices)")
 
     # pull rows from the raw files for the train devices, then cap each device to the calculated per-device limit
-    unknown_train_raw = filter_files(RAW_DIR, train_devices, pattern="BenignTraffic*.csv", verbose=False)
+    # Modification: Using my own local directory for the raw data files. - Asher
+    unknown_train_raw = filter_files(RAW_DIR, train_devices, pattern="*.csv", verbose=False)
+    #unknown_train_raw = filter_files(RAW_DIR, train_devices, pattern="BenignTraffic*.csv", verbose=False)
     capped = (
         unknown_train_raw.groupby(DEVICE_COL, group_keys=False)
         .apply(lambda g: g.sample(n=min(len(g), rows_per_device), random_state=RANDOM_SEED))
@@ -165,7 +173,9 @@ def main():
     # Step 5: build the held-out set from the devices set aside in Step 3
     # This will not be touched by the training process
     # --- Unknown held-out: kept raw and unsampled, for the generalization check ---
-    heldout_raw = filter_files(RAW_DIR, heldout_devices, pattern="BenignTraffic*.csv", verbose=False)
+    # Modification: Using my own local directory for the raw data files. - Asher
+    heldout_raw = filter_files(RAW_DIR, heldout_devices, pattern="*.csv", verbose=False)
+    #heldout_raw = filter_files(RAW_DIR, heldout_devices, pattern="BenignTraffic*.csv", verbose=False)
     heldout_raw[DEVICE_COL] = "Unknown"
     heldout_raw.to_csv(PROCESSED_DIR / "unknown_heldout.csv", index=False)
     print(f"unknown_heldout.csv written: {len(heldout_raw):,} rows from {len(heldout_devices)} unseen devices")
