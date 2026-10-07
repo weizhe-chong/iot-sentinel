@@ -66,21 +66,37 @@ with network_trend:
     title.subheader('Network Traffic Trend', anchor=False)
     title.caption('Volume of Network Traffic over Time')
     with filter.container(horizontal=True):
-        for time in ['24h', '7d', '14d']:
-            st.button(time)
+        # Add time period filter to change graph x-axis range
+        time_filter = st.segmented_control('Time Period', ['24h', '7d', '14d'])
 
-    traffic = conn.query("select date_trunc('day', timestamp) as date_day, count(timestamp) as traffic_count " \
-                        "from traffic group by date_trunc('day', timestamp) order by date_day;")
-    fig, ax = plt.subplots(figsize=(12, 6))
+    # Modify db query based on chosen filter
+    date_trunc = "'day'"
+    where = 'where timestamp >= (select max(timestamp) from traffic) - interval '
+    interval = "'24 hours'"
+    label = 'day'
+    if time_filter == '24h':
+        date_trunc = "'hour'"
+        label = 'hour'
+    elif time_filter == '7d':
+        interval = "'6 days'"
+    elif time_filter == '14d':
+        interval = "'13 days'"
+    else:
+        where = ''
+        interval = ''
+
+    traffic = conn.query(f"select date_trunc({date_trunc}, timestamp) as timestamp, count(timestamp) as traffic_count " \
+                        f"from traffic {where}{interval} group by date_trunc({date_trunc}, timestamp) order by timestamp;")
+    fig, ax = plt.subplots(figsize=(12, 6), dpi=300)
 
     # Histogram of traffic counts by time
-    sns.histplot(traffic, x='date_day', weights='traffic_count', ax=ax, discrete=True, color='steelblue')
+    sns.histplot(traffic, x='timestamp', weights='traffic_count', ax=ax, discrete=True, color='steelblue')
 
     # Calculate the moving mean of 3 time units
     traffic['smoothed_count'] = traffic.traffic_count.rolling(3, 1, True).mean()
 
     # Plot the 3-day mean as a line chart
-    sns.lineplot(traffic, x='date_day', y='smoothed_count', ax=ax, color='indigo', label='3-Day Trend',
+    sns.lineplot(traffic, x='timestamp', y='smoothed_count', ax=ax, color='indigo', label=f'3-{label} Trend',
                  linewidth=2.5)
 
     # Remove x and y axes labels
