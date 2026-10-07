@@ -17,7 +17,7 @@ with critical:
     show_metric_box('Critical Alerts', 
                     'select count(anomaly_score) from anomalies ' \
                     'where anomaly_score < -0.5;',
-                    'bomb')
+                    'bomb', 'red')
 
 with volume:
     show_metric_box('High Volume Alerts',
@@ -25,15 +25,15 @@ with volume:
                     "(select device_id, date_trunc('hour', timestamp), " \
                     "count(anomaly_score) as count from anomalies " \
                     "group by device_id, date_trunc('hour', timestamp));",
-                    'high_density')
+                    'high_density', 'orange')
 
 with unusual:
     show_metric_box('Unusual Connections',
                     'select 42;',
-                    'plug_connect')
+                    'plug_connect', 'blue')
 
 with resolved:
-    show_metric_box('Resolved', 'select 8;', 'check')
+    show_metric_box('Resolved', 'select 8;', 'check', 'green')
 
 anomalies_trend = st.container(border=True)
 
