@@ -23,7 +23,7 @@ def show_metric_box(description, query, material_icon, color):
     text.write(description)
     df = conn.query(query, ttl='10m')
     text.subheader(f':{color}[{df.iloc[0,0]}]', anchor=False)
-    icon.header(f':{color}[:material/{material_icon}:]')
+    icon.header(f':{color}[:material/{material_icon}:]', anchor=False)
     return text
 
 with total_devices:
@@ -63,7 +63,7 @@ network_trend = st.container(border=True)
 
 with network_trend:
     title, filter = st.columns([8,2])
-    title.subheader('Network Traffic Trend', anchor=False)
+    title.subheader('Network Traffic Trend')
     title.caption('Volume of Network Traffic over Time')
     with filter.container(horizontal=True):
         # Add time period filter to change graph x-axis range
