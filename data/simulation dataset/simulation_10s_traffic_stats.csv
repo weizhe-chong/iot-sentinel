@@ -1,0 +1,4 @@
+device,rows,active_10s_windows,mean_rows_per_active_window,median_rows_per_active_window,p25,p75,p90,max
+Amazon Plug,508,188,2.7,2.0,2.0,3.0,4.0,25
+LIFX Lightbulb,213,82,2.6,2.0,2.0,4.0,4.0,5
+TP-Link Tapo Camera,1564,147,10.64,6.0,6.0,14.0,26.0,33

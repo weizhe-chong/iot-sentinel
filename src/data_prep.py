@@ -5,8 +5,8 @@ import numpy as np
 from pathlib import Path
 
 # Directory containing benign and attack CSV dataset files
-benign_dataset_dir = r"C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT3164\CIC-IoT-DIAD2024\Behaviour Based Feature\Benign\Training"
-attack_dataset_dir = r"C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT3164\CIC-IoT-DIAD2024\Behaviour Based Feature\Attacks\Chosen attacks\Training_Iso_For"
+benign_dataset_dir = r"C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT3164\CIC-IoT-DIAD2024\Behaviour Based Feature\Benign\Testing"
+attack_dataset_dir = r"C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT3164\CIC-IoT-DIAD2024\Behaviour Based Feature\Attacks\Chosen attacks\Testing_Purposes"
 
 # Devices to keep
 selected_devices = ['TP-Link Tapo Camera', 'LIFX Lightbulb', 'Amazon Plug']
@@ -72,14 +72,14 @@ def filter_files(directory_or_files, selected_devices, pattern='*.csv', verbose=
 
 if __name__ == '__main__':
     # Benign
-    combined = filter_files(benign_dataset_dir, selected_devices)
-    output_path = Path(__file__).with_name('filtered_benign_devices.csv')
-    combined.to_csv(output_path, index=False)
+    # combined = filter_files(benign_dataset_dir, selected_devices)
+    # output_path = Path(__file__).with_name('testing_filtered_benign_devices.csv')
+    # combined.to_csv(output_path, index=False)
     
     # Attack
-    # combined = filter_files(attack_dataset_dir, selected_devices)
-    # output_path = Path(__file__).with_name('filtered_attack_devices.csv')
-    # combined.to_csv(output_path, index=False)
+    combined = filter_files(attack_dataset_dir, selected_devices)
+    output_path = Path(__file__).with_name('testing_filtered_attack_devices.csv')
+    combined.to_csv(output_path, index=False)
     
     print(f'Saved filtered dataset to: {output_path}')
     print(combined.shape)
