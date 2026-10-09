@@ -1,0 +1,13 @@
+simulation_batch,simulation_time,total_rows,benign_rows,attack_rows,devices,attack_devices
+1,0,2,2,0,LIFX Lightbulb,
+2,10,10,8,2,"Amazon Plug, TP-Link Tapo Camera","Amazon Plug, TP-Link Tapo Camera"
+3,20,28,26,2,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","LIFX Lightbulb, TP-Link Tapo Camera"
+4,30,7,6,1,"LIFX Lightbulb, TP-Link Tapo Camera",LIFX Lightbulb
+5,40,5,3,2,"Amazon Plug, TP-Link Tapo Camera","Amazon Plug, TP-Link Tapo Camera"
+6,50,4,4,0,LIFX Lightbulb,
+7,60,3,2,1,"Amazon Plug, LIFX Lightbulb",Amazon Plug
+8,70,2,2,0,Amazon Plug,
+9,80,28,26,2,"LIFX Lightbulb, TP-Link Tapo Camera","LIFX Lightbulb, TP-Link Tapo Camera"
+10,90,8,8,0,TP-Link Tapo Camera,
+11,100,3,2,1,Amazon Plug,Amazon Plug
+12,110,4,3,1,"Amazon Plug, TP-Link Tapo Camera",TP-Link Tapo Camera
