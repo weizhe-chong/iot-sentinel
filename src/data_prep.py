@@ -5,8 +5,8 @@ import numpy as np
 from pathlib import Path
 
 # Directory containing benign and attack CSV dataset files
-benign_dataset_dir = r"C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT3164\CIC-IoT-DIAD2024\Behaviour Based Feature\Benign\Testing"
-attack_dataset_dir = r"C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT3164\CIC-IoT-DIAD2024\Behaviour Based Feature\Attacks\Chosen attacks\Testing_Purposes"
+benign_dataset_dir = r"C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT3164\CIC-IoT-DIAD2024\Behaviour Based Feature\Benign\Training"
+attack_dataset_dir = r"C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT3164\CIC-IoT-DIAD2024\Behaviour Based Feature\Attacks"
 
 # Devices to keep
 selected_devices = ['TP-Link Tapo Camera', 'LIFX Lightbulb', 'Amazon Plug']
