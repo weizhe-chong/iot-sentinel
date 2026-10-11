@@ -1,7 +1,13 @@
 # Testing ALL partitions to diagnose supervised classifier
 # and Isolation Forest models separately
 
+
+# =========================================================
+# IMPORTS
+# =========================================================
+
 from pathlib import Path
+
 import pandas as pd
 import joblib
 
@@ -35,6 +41,11 @@ batch_numbers = sorted(
     simulation["simulation_batch"].unique()
 )
 
+
+# =========================================================
+# SIMULATION DATA PRINT
+# =========================================================
+
 print("\n========================================")
 print("SIMULATION DATA")
 print("========================================")
@@ -48,12 +59,20 @@ print(f"Batch numbers: {batch_numbers}")
 # LOAD MODELS
 # =========================================================
 
+
+# ---------------------------------------------------------
 # Supervised device classifier
+# ---------------------------------------------------------
+
 supervised_model = joblib.load(
     MODEL_DIR / "rf_4class_final.pkl"
 )
 
+
+# ---------------------------------------------------------
 # Isolation Forest models
+# ---------------------------------------------------------
+
 lightbulb_model = joblib.load(
     MODEL_DIR / "isolation_forest_lightbulb.pkl"
 )
@@ -62,7 +81,11 @@ plug_model = joblib.load(
     MODEL_DIR / "isolation_forest_plug.pkl"
 )
 
+
+# ---------------------------------------------------------
 # Camera model bundle
+# ---------------------------------------------------------
+
 camera_bundle = joblib.load(
     MODEL_DIR / "isolation_forest_camera.pkl"
 )
@@ -99,32 +122,13 @@ all_supervised_results = []
 
 for batch_number in batch_numbers:
 
-    print("\n\n")
-    print("========================================")
-    print(f"BATCH {batch_number}")
-    print("========================================")
-
-    # -----------------------------------------------------
+    # =====================================================
     # GET CURRENT BATCH
-    # -----------------------------------------------------
+    # =====================================================
 
     batch = simulation[
         simulation["simulation_batch"] == batch_number
     ].copy()
-
-    print(f"Rows: {len(batch)}")
-
-    print(
-        batch[
-            [
-                "simulation_batch",
-                "simulation_time",
-                "device",
-                "traffic_type",
-                "source_file"
-            ]
-        ].to_string(index=False)
-    )
 
 
     # -----------------------------------------------------
@@ -148,61 +152,48 @@ for batch_number in batch_numbers:
     # SUPERVISED DEVICE CLASSIFICATION
     # =====================================================
 
-    print("\n========================================")
-    print("SUPERVISED CLASSIFICATION")
-    print("========================================")
-
     predicted_devices = supervised_model.predict(
         X_batch
     )
 
+    predicted_probabilities = supervised_model.predict_proba(
+        X_batch
+    )
+
+    class_names = supervised_model.classes_
+
     batch["predicted_device"] = predicted_devices
 
 
-    # -----------------------------------------------------
-    # DISPLAY DEVICE PREDICTIONS
-    # -----------------------------------------------------
-
-    print("\nDevice predictions:")
-
-    print(
-        batch[
-            [
-                "row_in_batch",
-                "device",
-                "predicted_device"
-            ]
-        ].to_string(index=False)
-    )
-
-
-    # -----------------------------------------------------
+    # =====================================================
     # SUPERVISED RESULTS
-    # -----------------------------------------------------
+    # =====================================================
 
     for index, row in batch.iterrows():
 
         all_supervised_results.append({
+
             "batch": batch_number,
+
             "row": row["row_in_batch"],
+
             "actual_device": row["device"],
+
             "predicted_device": row["predicted_device"],
+
             "traffic_type": row["traffic_type"]
+
         })
 
 
     # =====================================================
     # DIRECT ISOLATION FOREST TEST
+    #
+    # Uses ACTUAL device for routing.
+    # This allows us to diagnose each IF independently.
+    #
+    # NO PER-BATCH / PER-ROW PRINTING HERE.
     # =====================================================
-
-    print("\n========================================")
-    print("DIRECT ISOLATION FOREST TEST")
-    print("========================================")
-
-    print(
-        "\nNOTE: Isolation Forest is routed using the "
-        "ACTUAL device for this diagnostic test."
-    )
 
     results = []
 
@@ -210,6 +201,7 @@ for batch_number in batch_numbers:
     for index, row in batch.iterrows():
 
         # IMPORTANT:
+        #
         # We deliberately use ACTUAL device here.
         #
         # This bypasses the supervised classifier so we
@@ -219,6 +211,8 @@ for batch_number in batch_numbers:
         actual_device = row["device"]
 
         row_features = batch_for_model.loc[[index]].copy()
+
+        score = None
 
 
         # -------------------------------------------------
@@ -232,13 +226,45 @@ for batch_number in batch_numbers:
                 "highest_layer"
             ]
 
-            row_features = row_features[
-                camera_input_columns
+            missing_camera = [
+                col
+                for col in camera_input_columns
+                if col not in row_features.columns
             ]
 
-            prediction = camera_model.predict(
-                row_features
-            )[0]
+            if missing_camera:
+
+                prediction = None
+
+                anomaly_result = (
+                    f"Missing columns: {missing_camera}"
+                )
+
+            else:
+
+                row_features_camera = row_features[
+                    camera_input_columns
+                ]
+
+                prediction = camera_model.predict(
+                    row_features_camera
+                )[0]
+
+                score = camera_model.decision_function(
+                    row_features_camera
+                )[0]
+
+                if prediction == 1:
+
+                    anomaly_result = "Normal"
+
+                elif prediction == -1:
+
+                    anomaly_result = "Anomaly"
+
+                else:
+
+                    anomaly_result = "Not checked"
 
 
         # -------------------------------------------------
@@ -251,6 +277,22 @@ for batch_number in batch_numbers:
                 row_features
             )[0]
 
+            score = lightbulb_model.decision_function(
+                row_features
+            )[0]
+
+            if prediction == 1:
+
+                anomaly_result = "Normal"
+
+            elif prediction == -1:
+
+                anomaly_result = "Anomaly"
+
+            else:
+
+                anomaly_result = "Not checked"
+
 
         # -------------------------------------------------
         # SMART PLUG
@@ -262,6 +304,22 @@ for batch_number in batch_numbers:
                 row_features
             )[0]
 
+            score = plug_model.decision_function(
+                row_features
+            )[0]
+
+            if prediction == 1:
+
+                anomaly_result = "Normal"
+
+            elif prediction == -1:
+
+                anomaly_result = "Anomaly"
+
+            else:
+
+                anomaly_result = "Not checked"
+
 
         # -------------------------------------------------
         # UNKNOWN
@@ -271,31 +329,29 @@ for batch_number in batch_numbers:
 
             prediction = None
 
-
-        # -------------------------------------------------
-        # CONVERT ISOLATION FOREST OUTPUT
-        # -------------------------------------------------
-
-        if prediction == 1:
-
-            anomaly_result = "Normal"
-
-        elif prediction == -1:
-
-            anomaly_result = "Anomaly"
-
-        else:
-
             anomaly_result = "Not checked"
 
 
+        # -------------------------------------------------
+        # STORE RESULT
+        # -------------------------------------------------
+
         results.append({
+
             "batch": batch_number,
+
             "row": row["row_in_batch"],
+
             "actual_device": actual_device,
+
             "predicted_device": row["predicted_device"],
+
             "actual_traffic": row["traffic_type"],
-            "anomaly_result": anomaly_result
+
+            "anomaly_result": anomaly_result,
+
+            "anomaly_score": score
+
         })
 
 
@@ -311,29 +367,10 @@ for batch_number in batch_numbers:
 
 
     # =====================================================
-    # DISPLAY BATCH RESULTS
-    # =====================================================
-
-    print("\nAnomaly detection results:")
-
-    print(
-        results_df[
-            [
-                "row",
-                "actual_device",
-                "predicted_device",
-                "actual_traffic",
-                "anomaly_result"
-            ]
-        ].to_string(index=False)
-    )
-
-
-    # =====================================================
     # BATCH STATISTICS
+    #
+    # Calculated but NOT printed.
     # =====================================================
-
-    print("\nBatch statistics:")
 
     total_rows = len(results_df)
 
@@ -354,24 +391,6 @@ for batch_number in batch_numbers:
         batch["predicted_device"]
     ).sum()
 
-    print(f"Total observations: {total_rows}")
-
-    print(
-        f"Supervised correct: "
-        f"{supervised_correct}/{total_rows}"
-    )
-
-    if total_rows > 0:
-
-        print(
-            f"Supervised accuracy: "
-            f"{supervised_correct / total_rows * 100:.2f}%"
-        )
-
-    print(f"Normal: {normal_count}")
-    print(f"Anomaly: {anomaly_count}")
-    print(f"Not checked: {not_checked_count}")
-
 
 # =========================================================
 # OVERALL SUPERVISED MODEL RESULTS
@@ -381,19 +400,23 @@ supervised_results_df = pd.DataFrame(
     all_supervised_results
 )
 
+
 print("\n\n")
 print("========================================")
 print("OVERALL SUPERVISED MODEL RESULTS")
 print("========================================")
+
 
 supervised_correct = (
     supervised_results_df["actual_device"] ==
     supervised_results_df["predicted_device"]
 ).sum()
 
+
 supervised_total = len(
     supervised_results_df
 )
+
 
 supervised_accuracy = (
     supervised_correct /
@@ -401,10 +424,12 @@ supervised_accuracy = (
     100
 )
 
+
 print(
     f"Correct predictions: "
     f"{supervised_correct}/{supervised_total}"
 )
+
 
 print(
     f"Overall accuracy: "
@@ -416,13 +441,15 @@ print(
 # PER-DEVICE SUPERVISED ACCURACY
 # =========================================================
 
-print("\nPer-device supervised accuracy:")
-
 devices = [
     "TP-Link Tapo Camera",
     "LIFX Lightbulb",
     "Amazon Plug"
 ]
+
+
+print("\nPer-device supervised accuracy:")
+
 
 for device in devices:
 
@@ -433,20 +460,73 @@ for device in devices:
     total = len(device_results)
 
     if total == 0:
+
         print(f"{device}: No data")
+
         continue
+
 
     correct = (
         device_results["actual_device"] ==
         device_results["predicted_device"]
     ).sum()
 
+
     accuracy = correct / total * 100
+
 
     print(
         f"{device}: "
         f"{correct}/{total} "
         f"({accuracy:.2f}%)"
+    )
+
+
+# =========================================================
+# LIFX PREDICTION DISTRIBUTION
+# =========================================================
+
+lifx_results = supervised_results_df[
+    supervised_results_df["actual_device"] == "LIFX Lightbulb"
+].copy()
+
+
+print("\nLIFX prediction distribution:")
+
+print(
+    lifx_results["predicted_device"]
+    .value_counts()
+)
+
+
+# =========================================================
+# LIFX MISCLASSIFICATIONS
+# =========================================================
+
+lifx_wrong = lifx_results[
+    lifx_results["actual_device"] !=
+    lifx_results["predicted_device"]
+]
+
+
+print("\nLIFX misclassifications:")
+
+
+if len(lifx_wrong) == 0:
+
+    print("None")
+
+else:
+
+    print(
+        lifx_wrong[
+            [
+                "batch",
+                "row",
+                "predicted_device",
+                "traffic_type"
+            ]
+        ].to_string(index=False)
     )
 
 
@@ -482,9 +562,11 @@ for device in devices:
     print(device)
     print("----------------------------------------")
 
+
     device_results = all_results_df[
         all_results_df["actual_device"] == device
     ].copy()
+
 
     if len(device_results) == 0:
 
@@ -494,6 +576,7 @@ for device in devices:
 
 
     # Only observations actually passed to the IF
+
     checked = device_results[
         device_results["anomaly_result"] != "Not checked"
     ]
@@ -543,6 +626,7 @@ for device in devices:
         false_positive
     )
 
+
     attack_total = (
         true_positive +
         false_negative
@@ -576,7 +660,7 @@ for device in devices:
 
 
     # -----------------------------------------------------
-    # DISPLAY
+    # DISPLAY RESULTS
     # -----------------------------------------------------
 
     print(
@@ -584,20 +668,24 @@ for device in devices:
         f"{len(checked)}"
     )
 
+
     print(
         f"True Negative:  "
         f"{true_negative}"
     )
+
 
     print(
         f"False Positive: "
         f"{false_positive}"
     )
 
+
     print(
         f"True Positive:  "
         f"{true_positive}"
     )
+
 
     print(
         f"False Negative: "
@@ -642,6 +730,7 @@ print("========================================")
 print("ROUTING SUMMARY")
 print("========================================")
 
+
 print(
     supervised_results_df[
         "predicted_device"
@@ -657,21 +746,26 @@ attack_rows = supervised_results_df[
     supervised_results_df["traffic_type"] == "attack"
 ]
 
+
 total_attacks = len(attack_rows)
+
 
 attacks_to_unknown = (
     attack_rows["predicted_device"] == "Unknown"
 ).sum()
+
 
 print(
     f"\nTotal attacks: "
     f"{total_attacks}"
 )
 
+
 print(
     f"Attacks routed to Unknown / not checked: "
     f"{attacks_to_unknown}"
 )
+
 
 if total_attacks > 0:
 
@@ -690,12 +784,15 @@ print("========================================")
 print("FINAL DIAGNOSTIC SUMMARY")
 print("========================================")
 
+
 print(
     f"Supervised classifier accuracy: "
     f"{supervised_accuracy:.2f}%"
 )
 
+
 print("\nIsolation Forest performance:")
+
 
 for device in devices:
 
@@ -703,9 +800,11 @@ for device in devices:
         all_results_df["actual_device"] == device
     ]
 
+
     checked = device_results[
         device_results["anomaly_result"] != "Not checked"
     ]
+
 
     if len(checked) == 0:
 
@@ -721,15 +820,18 @@ for device in devices:
         (checked["anomaly_result"] == "Normal")
     ).sum()
 
+
     false_positive = (
         (checked["actual_traffic"] == "benign") &
         (checked["anomaly_result"] == "Anomaly")
     ).sum()
 
+
     true_positive = (
         (checked["actual_traffic"] == "attack") &
         (checked["anomaly_result"] == "Anomaly")
     ).sum()
+
 
     false_negative = (
         (checked["actual_traffic"] == "attack") &
@@ -741,6 +843,7 @@ for device in devices:
         true_negative +
         false_positive
     )
+
 
     attack_total = (
         true_positive +

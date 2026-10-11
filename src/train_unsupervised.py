@@ -518,6 +518,18 @@ def rank_features_auc_effect(
 
 numerical_cols_camera = get_numerical_cols(x_train_camera)
 
+# Exclude inter_arrival_time because it may be highly
+# dependent on dataset timing/position rather than stable
+# traffic behaviour.
+excluded_camera_features = [
+    "inter_arrival_time"
+]
+
+numerical_cols_camera = [
+    col for col in numerical_cols_camera
+    if col not in excluded_camera_features
+]
+
 camera_feature_ranking = rank_features_auc_effect(
     x_train_camera,
     x_attack_camera_selection,
@@ -651,7 +663,7 @@ print(f"Top 10 before pruning: {len(selected_features)}")
 selected_features, removed_features = correlation_prune(
     x_train_camera,
     selected_features,
-    threshold=0.90
+    threshold=0.95
 )
 
 print(f"After correlation pruning: {len(selected_features)}")

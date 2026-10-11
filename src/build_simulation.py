@@ -1,6 +1,8 @@
 from pathlib import Path
+
 import pandas as pd
 import numpy as np
+
 
 # =========================================================
 # SIMULATION DATASET APPROACH
@@ -12,33 +14,20 @@ import numpy as np
 #   - LIFX Lightbulb
 #   - Amazon Smart Plug
 #
-# First, the benign traffic is examined separately for each
-# device to understand its natural traffic density over
-# approximately 10-second periods.
+# The simulation is designed as a longer stream of traffic
+# rather than only a short 12-batch demonstration.
 #
-# The devices have different traffic densities, so the
-# simulation does not use a fixed number of observations
-# for every 10-second batch.
+# Each batch represents approximately 10 seconds.
 #
-# Instead:
-# 1. Measure the natural 10-second traffic density.
-# 2. Use the original benign traffic to form batches.
-# 3. Allow each batch to contain one, two, or all devices.
-# 4. Inject a small number of attack observations into
-#    selected batches.
-# 5. Mix attacks with benign traffic.
-# 6. Keep the original ML features.
+# The batch size is intentionally variable:
+#   - Minimum: 8 observations
+#   - Maximum: 35 observations
 #
-# This creates a simulated stream of IoT traffic rather than
-# a dataset where every batch has the same number of rows.
+# Benign observations are sampled from the full benign
+# simulation dataset.
 #
-# For the short dashboard demo:
-#   Batch 1 = normal traffic
-#   Batch 2 = Camera + Smart Plug attacks
-#   Batch 3 = Lightbulb + Camera attacks
-#
-# This means all three supported devices have an attack
-# demonstrated by the end of Batch 3.
+# Attack observations are injected into selected batches
+# using different attack observations from the attack dataset.
 #
 # traffic_type and attack_scenario are ground-truth labels
 # for checking the simulation only. They are NOT given to
@@ -51,46 +40,71 @@ import numpy as np
 # PATHS
 # =========================================================
 
-# This script is inside the "src" folder.
-# Go up two levels to find the project root.
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-# Folder containing the simulation input and output CSVs.
-SIMULATION_DIR = PROJECT_ROOT / "data" / "simulation dataset"
 
-# Input CSV files.
-BENIGN_FILE = SIMULATION_DIR / "testing_filtered_benign_devices.csv"
-ATTACK_FILE = SIMULATION_DIR / "testing_filtered_attack_devices.csv"
+SIMULATION_DIR = (
+    PROJECT_ROOT
+    / "data"
+    / "simulation dataset"
+)
 
-# Output CSV files.
-#
-# simulation_timeline.csv:
-# Main simulation dataset containing the traffic that will
-# be processed by the ML models.
-#
-# simulation_batch_summary.csv:
-# Summary of each 10-second batch for checking the simulation.
-#
-# simulation_10s_traffic_stats.csv:
-# Statistics showing the natural traffic density of each
-# device over 10-second periods.
-OUTPUT_FILE = SIMULATION_DIR / "simulation_timeline.csv"
-SUMMARY_FILE = SIMULATION_DIR / "simulation_batch_summary.csv"
-STATS_FILE = SIMULATION_DIR / "simulation_10s_traffic_stats.csv"
+
+BENIGN_FILE = (
+    SIMULATION_DIR
+    / "testing_filtered_benign_devices.csv"
+)
+
+
+ATTACK_FILE = (
+    SIMULATION_DIR
+    / "testing_filtered_attack_devices.csv"
+)
+
+
+OUTPUT_FILE = (
+    SIMULATION_DIR
+    / "simulation_timeline.csv"
+)
+
+
+SUMMARY_FILE = (
+    SIMULATION_DIR
+    / "simulation_batch_summary.csv"
+)
+
+
+STATS_FILE = (
+    SIMULATION_DIR
+    / "simulation_10s_traffic_stats.csv"
+)
 
 
 # =========================================================
 # SIMULATION SETTINGS
 # =========================================================
 
-# Each simulation batch represents approximately 10 seconds.
 WINDOW_SECONDS = 10
 
-# Number of batches generated for the full simulation.
-DEMO_WINDOWS = 12
+# Longer simulation
+DEMO_WINDOWS = 40
 
-# Fixed seed so the same simulation can be reproduced.
+# Each batch contains between 8 and 35 observations
+MIN_BATCH_ROWS = 8
+MAX_BATCH_ROWS = 35
+
 RANDOM_SEED = 42
+
+
+# =========================================================
+# TARGET DEVICES
+# =========================================================
+
+TARGET_DEVICES = [
+    "TP-Link Tapo Camera",
+    "LIFX Lightbulb",
+    "Amazon Plug"
+]
 
 
 # =========================================================
@@ -101,17 +115,14 @@ def clean_source_name(value):
     """
     Keep only the filename without the folder path
     or .csv extension.
-
-    Example:
-    C:\\...\\BenignTraffic.csv
-    -> BenignTraffic
-
-    C:\\...\\DoS-SYN_Flood4.csv
-    -> DoS-SYN_Flood4
     """
+
     value = str(value)
+
     value = value.replace("\\", "/")
+
     filename = Path(value).name
+
     return Path(filename).stem
 
 
@@ -120,33 +131,47 @@ def clean_source_name(value):
 # =========================================================
 
 print("Loading simulation datasets...")
-print(f"Benign dataset: {BENIGN_FILE}")
-print(f"Attack dataset: {ATTACK_FILE}")
 
-benign = pd.read_csv(BENIGN_FILE)
-attack = pd.read_csv(ATTACK_FILE)
+print(
+    f"Benign dataset: {BENIGN_FILE}"
+)
 
-print(f"\nBenign shape: {benign.shape}")
-print(f"Attack shape: {attack.shape}")
+print(
+    f"Attack dataset: {ATTACK_FILE}"
+)
+
+
+benign = pd.read_csv(
+    BENIGN_FILE
+)
+
+
+attack = pd.read_csv(
+    ATTACK_FILE
+)
+
+
+print(
+    f"\nBenign shape: {benign.shape}"
+)
+
+
+print(
+    f"Attack shape: {attack.shape}"
+)
 
 
 # =========================================================
 # CLEAN SOURCE FILE NAMES
 # =========================================================
 
-# Convert the full source file paths into short filenames.
-#
-# Example:
-# C:\\...\\BenignTraffic.csv
-# -> BenignTraffic
-#
-# C:\\...\\DoS-SYN_Flood4.csv
-# -> DoS-SYN_Flood4
-
 for df in (benign, attack):
+
     if "source_file" in df.columns:
-        df["source_file"] = df["source_file"].apply(
-            clean_source_name
+
+        df["source_file"] = (
+            df["source_file"]
+            .apply(clean_source_name)
         )
 
 
@@ -159,140 +184,573 @@ required_columns = {
     "device"
 }
 
-if not required_columns.issubset(benign.columns):
-    missing = required_columns - set(benign.columns)
+
+if not required_columns.issubset(
+    benign.columns
+):
+
+    missing = (
+        required_columns
+        - set(benign.columns)
+    )
+
     raise ValueError(
         f"Missing benign columns: {missing}"
     )
 
-if not required_columns.issubset(attack.columns):
-    missing = required_columns - set(attack.columns)
+
+if not required_columns.issubset(
+    attack.columns
+):
+
+    missing = (
+        required_columns
+        - set(attack.columns)
+    )
+
     raise ValueError(
         f"Missing attack columns: {missing}"
     )
 
 
 # =========================================================
-# CALCULATE NATURAL 10-SECOND TRAFFIC DENSITY
+# FILTER TO TARGET DEVICES
 # =========================================================
 
-# Create a temporary window number to measure how many
-# observations naturally occur within each 10-second period.
-benign["sim_window"] = np.floor(
-    benign["inter_arrival_time"] / WINDOW_SECONDS
-).astype(int)
-
-stats_rows = []
-
-for device, group in benign.groupby("device"):
-    counts = group.groupby(
-        np.floor(
-            group["inter_arrival_time"] / WINDOW_SECONDS
-        ).astype(int)
-    ).size()
-
-    stats_rows.append({
-        "device": device,
-        "rows": len(group),
-        "active_10s_windows": len(counts),
-        "mean_rows_per_active_window": round(
-            counts.mean(), 2
-        ),
-        "median_rows_per_active_window": round(
-            counts.median(), 2
-        ),
-        "p25": round(counts.quantile(0.25), 2),
-        "p75": round(counts.quantile(0.75), 2),
-        "p90": round(counts.quantile(0.90), 2),
-        "max": int(counts.max())
-    })
-
-stats = pd.DataFrame(stats_rows)
+benign = benign[
+    benign["device"].isin(TARGET_DEVICES)
+].copy()
 
 
-# =========================================================
-# SELECT DEMO WINDOWS
-# =========================================================
-
-# Use the first 12 active natural traffic windows.
-# These are renamed as Batch 1, Batch 2, Batch 3, etc.
-windows = sorted(
-    benign["sim_window"].unique()
-)[:DEMO_WINDOWS]
-
-demo = benign[
-    benign["sim_window"].isin(windows)
+attack = attack[
+    attack["device"].isin(TARGET_DEVICES)
 ].copy()
 
 
 # =========================================================
-# ATTACK SCHEDULE
+# CALCULATE NATURAL 10-SECOND TRAFFIC DENSITY
 # =========================================================
 
-# Decide which batches will contain attacks.
-#
-# Batch 1:
-#   Normal traffic only.
-#
-# Batch 2:
-#   One Camera attack + one Smart Plug attack.
-#
-# Batch 3:
-#   One Lightbulb attack + one Camera attack.
-#
-# Therefore, all three supported devices have an attack
-# demonstrated by the end of Batch 3.
-#
-# Later batches contain additional attack scenarios for
-# testing the simulation beyond the short demo.
+benign["sim_window"] = np.floor(
+    benign["inter_arrival_time"]
+    / WINDOW_SECONDS
+).astype(int)
 
-attack_schedule = {
-    1: [],
-    2: [
-        "TP-Link Tapo Camera",
-        "Amazon Plug"
-    ],
-    3: [
-        "LIFX Lightbulb",
-        "TP-Link Tapo Camera"
-    ],
-    4: [
-        "LIFX Lightbulb"
-    ],
-    5: [
-        "TP-Link Tapo Camera",
-        "Amazon Plug"
-    ],
-    6: [],
-    7: [
-        "Amazon Plug"
-    ],
-    8: [],
-    9: [
-        "TP-Link Tapo Camera",
-        "LIFX Lightbulb"
-    ],
-    10: [],
-    11: [
-        "Amazon Plug"
-    ],
-    12: [
-        "TP-Link Tapo Camera"
-    ]
-}
+
+stats_rows = []
+
+
+for device, group in benign.groupby(
+    "device"
+):
+
+    counts = group.groupby(
+        np.floor(
+            group["inter_arrival_time"]
+            / WINDOW_SECONDS
+        ).astype(int)
+    ).size()
+
+
+    stats_rows.append({
+
+        "device": device,
+
+        "rows": len(group),
+
+        "active_10s_windows": len(counts),
+
+        "mean_rows_per_active_window": round(
+            counts.mean(),
+            2
+        ),
+
+        "median_rows_per_active_window": round(
+            counts.median(),
+            2
+        ),
+
+        "p25": round(
+            counts.quantile(0.25),
+            2
+        ),
+
+        "p75": round(
+            counts.quantile(0.75),
+            2
+        ),
+
+        "p90": round(
+            counts.quantile(0.90),
+            2
+        ),
+
+        "max": int(
+            counts.max()
+        )
+
+    })
+
+
+stats = pd.DataFrame(
+    stats_rows
+)
 
 
 # =========================================================
 # RANDOM NUMBER GENERATOR
 # =========================================================
 
-rng = np.random.default_rng(RANDOM_SEED)
+rng = np.random.default_rng(
+    RANDOM_SEED
+)
 
-# Create an attack pool for each device.
-pools = {
-    device: group.copy()
-    for device, group in attack.groupby("device")
+
+# =========================================================
+# REMOVE MITM + HTTP FROM SIMULATION ATTACK POOL
+# =========================================================
+#
+# IMPORTANT:
+#
+# These attack datasets are excluded ONLY from the
+# dashboard simulation.
+#
+# The original:
+#
+# testing_filtered_attack_devices.csv
+#
+# remains unchanged.
+#
+# Therefore, your proper held-out model evaluation can
+# still include these attack types.
+#
+# =========================================================
+
+EXCLUDED_SIMULATION_ATTACKS = {
+    "mitm-arpspoofing1",
+    "dos-http_flood1"
 }
+
+
+attack_for_simulation = attack[
+    ~(
+        attack["source_file"]
+        .astype(str)
+        .str.strip()
+        .str.lower()
+        .isin(
+            EXCLUDED_SIMULATION_ATTACKS
+        )
+    )
+].copy()
+
+
+print(
+    "\nExcluded the following attack "
+    "datasets from simulation:"
+)
+
+print(
+    "  - MITM-ArpSpoofing1"
+)
+
+print(
+    "  - DoS-HTTP_Flood1"
+)
+
+
+print(
+    f"\nAttack rows available for simulation: "
+    f"{len(attack_for_simulation)}"
+)
+
+
+# =========================================================
+# SHOW REMAINING ATTACK SOURCES
+# =========================================================
+
+print(
+    "\nRemaining attack sources available "
+    "for simulation:"
+)
+
+
+print(
+    sorted(
+        attack_for_simulation[
+            "source_file"
+        ]
+        .dropna()
+        .unique()
+        .tolist()
+    )
+)
+
+
+# =========================================================
+# CREATE BENIGN DEVICE POOLS
+# =========================================================
+
+benign_pools = {}
+
+
+for device in TARGET_DEVICES:
+
+    device_data = benign[
+        benign["device"] == device
+    ].copy()
+
+
+    device_data = device_data.sample(
+        frac=1,
+        random_state=RANDOM_SEED
+    ).reset_index(drop=True)
+
+
+    benign_pools[device] = device_data
+
+
+# Track which benign observation should be used next.
+
+benign_positions = {
+    device: 0
+    for device in TARGET_DEVICES
+}
+
+
+# =========================================================
+# CREATE ATTACK POOLS
+# =========================================================
+
+attack_pools = {}
+
+
+for device in TARGET_DEVICES:
+
+    device_data = attack_for_simulation[
+        attack_for_simulation["device"] == device
+    ].copy()
+
+
+    device_data = device_data.sample(
+        frac=1,
+        random_state=RANDOM_SEED
+    ).reset_index(drop=True)
+
+
+    attack_pools[device] = device_data
+
+
+# Track attack observations already used.
+
+attack_positions = {
+    device: 0
+    for device in TARGET_DEVICES
+}
+
+
+# =========================================================
+# HELPER: GET BENIGN OBSERVATIONS
+# =========================================================
+
+def get_benign_rows(
+    device,
+    number_of_rows
+):
+
+    """
+    Get benign observations from a device pool.
+
+    Observations are used without replacement until the
+    available pool is exhausted.
+
+    If the pool is exhausted, the pool is reshuffled and
+    sampling starts again.
+    """
+
+    pool = benign_pools[device]
+
+    if len(pool) == 0:
+
+        return pd.DataFrame()
+
+
+    selected_parts = []
+
+    remaining = number_of_rows
+
+
+    while remaining > 0:
+
+        position = benign_positions[device]
+
+        available = len(pool) - position
+
+
+        # -------------------------------------------------
+        # Enough unused observations remain
+        # -------------------------------------------------
+
+        if available >= remaining:
+
+            selected = pool.iloc[
+                position:
+                position + remaining
+            ].copy()
+
+
+            selected_parts.append(
+                selected
+            )
+
+
+            benign_positions[device] = (
+                position + remaining
+            )
+
+
+            remaining = 0
+
+
+        # -------------------------------------------------
+        # Not enough observations remain
+        # -------------------------------------------------
+
+        else:
+
+            if available > 0:
+
+                selected = pool.iloc[
+                    position:
+                ].copy()
+
+
+                selected_parts.append(
+                    selected
+                )
+
+
+                remaining -= available
+
+
+            # Reshuffle the pool
+
+            pool = pool.sample(
+                frac=1,
+                random_state=(
+                    RANDOM_SEED
+                    + device.__hash__() % 10000
+                    + benign_positions[device]
+                )
+            ).reset_index(drop=True)
+
+
+            benign_pools[device] = pool
+
+            benign_positions[device] = 0
+
+
+    if len(selected_parts) == 0:
+
+        return pd.DataFrame(
+            columns=pool.columns
+        )
+
+
+    return pd.concat(
+        selected_parts,
+        ignore_index=True
+    )
+
+
+# =========================================================
+# HELPER: GET ATTACK OBSERVATIONS
+# =========================================================
+
+def get_attack_rows(
+    device,
+    number_of_rows
+):
+
+    """
+    Get attack observations from a device pool.
+
+    Attack observations are used without replacement.
+
+    If the pool is exhausted, the pool is reshuffled so
+    the simulation can continue.
+    """
+
+    pool = attack_pools[device]
+
+    if len(pool) == 0:
+
+        return pd.DataFrame()
+
+
+    selected_parts = []
+
+    remaining = number_of_rows
+
+
+    while remaining > 0:
+
+        position = attack_positions[device]
+
+        available = len(pool) - position
+
+
+        # -------------------------------------------------
+        # Enough unused attack observations remain
+        # -------------------------------------------------
+
+        if available >= remaining:
+
+            selected = pool.iloc[
+                position:
+                position + remaining
+            ].copy()
+
+
+            selected_parts.append(
+                selected
+            )
+
+
+            attack_positions[device] = (
+                position + remaining
+            )
+
+
+            remaining = 0
+
+
+        # -------------------------------------------------
+        # Not enough observations remain
+        # -------------------------------------------------
+
+        else:
+
+            if available > 0:
+
+                selected = pool.iloc[
+                    position:
+                ].copy()
+
+
+                selected_parts.append(
+                    selected
+                )
+
+
+                remaining -= available
+
+
+            pool = pool.sample(
+                frac=1,
+                random_state=(
+                    RANDOM_SEED
+                    + device.__hash__() % 10000
+                    + attack_positions[device]
+                    + 5000
+                )
+            ).reset_index(drop=True)
+
+
+            attack_pools[device] = pool
+
+            attack_positions[device] = 0
+
+
+    if len(selected_parts) == 0:
+
+        return pd.DataFrame(
+            columns=pool.columns
+        )
+
+
+    return pd.concat(
+        selected_parts,
+        ignore_index=True
+    )
+
+
+# =========================================================
+# ATTACK SCHEDULE
+# =========================================================
+#
+# Every 5th batch is attack-free.
+#
+# Every 3rd batch contains attacks from all three devices.
+#
+# Even batches contain Camera + Plug attacks.
+#
+# Remaining batches contain Camera + Lightbulb attacks.
+#
+# =========================================================
+
+attack_schedule = {}
+
+
+for batch in range(
+    1,
+    DEMO_WINDOWS + 1
+):
+
+    # -----------------------------------------------------
+    # Normal-only batch
+    # -----------------------------------------------------
+
+    if batch % 5 == 1:
+
+        attack_schedule[batch] = []
+
+
+    # -----------------------------------------------------
+    # All three devices
+    # -----------------------------------------------------
+
+    elif batch % 3 == 0:
+
+        attack_schedule[batch] = [
+
+            "TP-Link Tapo Camera",
+
+            "LIFX Lightbulb",
+
+            "Amazon Plug"
+
+        ]
+
+
+    # -----------------------------------------------------
+    # Camera + Plug
+    # -----------------------------------------------------
+
+    elif batch % 2 == 0:
+
+        attack_schedule[batch] = [
+
+            "TP-Link Tapo Camera",
+
+            "Amazon Plug"
+
+        ]
+
+
+    # -----------------------------------------------------
+    # Camera + Lightbulb
+    # -----------------------------------------------------
+
+    else:
+
+        attack_schedule[batch] = [
+
+            "TP-Link Tapo Camera",
+
+            "LIFX Lightbulb"
+
+        ]
 
 
 # =========================================================
@@ -301,57 +759,264 @@ pools = {
 
 parts = []
 
-for batch, win in enumerate(windows, 1):
 
-    # -----------------------------------------------------
-    # BENIGN TRAFFIC
-    # -----------------------------------------------------
+for batch in range(
+    1,
+    DEMO_WINDOWS + 1
+):
 
-    # Get the normal observations for this batch.
-    batch_benign = demo[
-        demo["sim_window"] == win
-    ].copy()
+    # =====================================================
+    # DETERMINE TOTAL BATCH SIZE
+    # =====================================================
 
-    batch_benign["traffic_type"] = "benign"
-    batch_benign["simulation_batch"] = batch
-    batch_benign["simulation_time"] = (
-        (batch - 1) * WINDOW_SECONDS
+    target_total_rows = rng.integers(
+        MIN_BATCH_ROWS,
+        MAX_BATCH_ROWS + 1
     )
-    batch_benign["attack_scenario"] = "normal"
 
-    parts.append(batch_benign)
+
+    # =====================================================
+    # DETERMINE ATTACK OBSERVATIONS
+    # =====================================================
+
+    scheduled_devices = attack_schedule[
+        batch
+    ]
+
+
+    # Each scheduled device receives either
+    # 1 or 2 attack observations.
+
+    attack_counts = {}
+
+    total_attack_rows = 0
+
+
+    for device in scheduled_devices:
+
+        count = int(
+            rng.integers(
+                1,
+                3
+            )
+        )
+
+
+        attack_counts[device] = count
+
+        total_attack_rows += count
 
 
     # -----------------------------------------------------
+    # Make sure there is enough room for attacks
+    # -----------------------------------------------------
+
+    if total_attack_rows > (
+        MAX_BATCH_ROWS - MIN_BATCH_ROWS
+    ):
+
+        excess = (
+            total_attack_rows
+            - (MAX_BATCH_ROWS - MIN_BATCH_ROWS)
+        )
+
+
+        for device in reversed(
+            scheduled_devices
+        ):
+
+            while (
+                excess > 0
+                and attack_counts[device] > 1
+            ):
+
+                attack_counts[device] -= 1
+
+                total_attack_rows -= 1
+
+                excess -= 1
+
+
+    # =====================================================
+    # DETERMINE BENIGN ROW COUNT
+    # =====================================================
+
+    benign_row_count = (
+        target_total_rows
+        - total_attack_rows
+    )
+
+
+    # Ensure enough benign observations remain.
+
+    if benign_row_count < MIN_BATCH_ROWS:
+
+        benign_row_count = MIN_BATCH_ROWS
+
+        target_total_rows = (
+            benign_row_count
+            + total_attack_rows
+        )
+
+
+    # Ensure the total does not exceed maximum.
+
+    if target_total_rows > MAX_BATCH_ROWS:
+
+        benign_row_count -= (
+            target_total_rows
+            - MAX_BATCH_ROWS
+        )
+
+
+        target_total_rows = (
+            benign_row_count
+            + total_attack_rows
+        )
+
+
+    # =====================================================
+    # BENIGN TRAFFIC
+    # =====================================================
+
+    # Ensure every batch contains benign traffic from
+    # all three target devices.
+
+    base_per_device = (
+        benign_row_count
+        // len(TARGET_DEVICES)
+    )
+
+
+    remainder = (
+        benign_row_count
+        % len(TARGET_DEVICES)
+    )
+
+
+    benign_parts = []
+
+
+    for device_index, device in enumerate(
+        TARGET_DEVICES
+    ):
+
+        count = base_per_device
+
+
+        if device_index < remainder:
+
+            count += 1
+
+
+        if count > 0:
+
+            device_benign = get_benign_rows(
+                device,
+                count
+            )
+
+
+            benign_parts.append(
+                device_benign
+            )
+
+
+    batch_benign = pd.concat(
+        benign_parts,
+        ignore_index=True
+    )
+
+
+    batch_benign["traffic_type"] = (
+        "benign"
+    )
+
+
+    batch_benign["simulation_batch"] = (
+        batch
+    )
+
+
+    batch_benign["simulation_time"] = (
+        (batch - 1)
+        * WINDOW_SECONDS
+    )
+
+
+    batch_benign["attack_scenario"] = (
+        "normal"
+    )
+
+
+    parts.append(
+        batch_benign
+    )
+
+
+    # =====================================================
     # ATTACK INJECTION
-    # -----------------------------------------------------
+    # =====================================================
 
-    # Add one attack observation for each scheduled device.
-    for device in attack_schedule[batch]:
+    for device in scheduled_devices:
 
-        pool = pools.get(device)
+        number_of_attacks = (
+            attack_counts[device]
+        )
 
-        if pool is None or len(pool) == 0:
+
+        if number_of_attacks <= 0:
+
             continue
 
-        # Exactly one attack observation is added for
-        # each scheduled device.
-        chosen_idx = rng.choice(
-            pool.index.to_numpy(),
-            size=1,
-            replace=False
+
+        pool = attack_pools.get(
+            device
         )
 
-        chosen = pool.loc[chosen_idx].copy()
 
-        chosen["traffic_type"] = "attack"
-        chosen["simulation_batch"] = batch
+        if pool is None or len(pool) == 0:
+
+            continue
+
+
+        chosen = get_attack_rows(
+            device,
+            number_of_attacks
+        ).copy()
+
+
+        if len(chosen) == 0:
+
+            continue
+
+
+        chosen["traffic_type"] = (
+            "attack"
+        )
+
+
+        chosen["simulation_batch"] = (
+            batch
+        )
+
+
         chosen["simulation_time"] = (
-            (batch - 1) * WINDOW_SECONDS
+            (batch - 1)
+            * WINDOW_SECONDS
         )
-        chosen["attack_scenario"] = device
 
-        parts.append(chosen)
+
+        # The actual attack source is retained.
+
+        chosen["attack_scenario"] = (
+            chosen["source_file"]
+        )
+
+
+        parts.append(
+            chosen
+        )
 
 
 # =========================================================
@@ -368,20 +1033,27 @@ simulation = pd.concat(
 # SHUFFLE OBSERVATIONS WITHIN EACH BATCH
 # =========================================================
 
-# Mix attack observations with normal observations so that
-# attacks do not appear as a separate block.
-
 shuffled_parts = []
+
 
 for batch_number, batch_data in simulation.groupby(
     "simulation_batch",
     sort=True
 ):
+
     batch_data = batch_data.sample(
         frac=1,
-        random_state=RANDOM_SEED + int(batch_number)
+        random_state=(
+            RANDOM_SEED
+            + int(batch_number)
+        )
     )
-    shuffled_parts.append(batch_data)
+
+
+    shuffled_parts.append(
+        batch_data
+    )
+
 
 simulation = pd.concat(
     shuffled_parts,
@@ -389,44 +1061,89 @@ simulation = pd.concat(
 )
 
 
-# Give every observation its position inside its batch.
+# =========================================================
+# GIVE EACH OBSERVATION A POSITION INSIDE ITS BATCH
+# =========================================================
+
 simulation["row_in_batch"] = (
     simulation
     .groupby("simulation_batch")
-    .cumcount() + 1
+    .cumcount()
+    + 1
 )
+
+
+# =========================================================
+# VERIFY BATCH SIZES
+# =========================================================
+
+batch_sizes = (
+    simulation
+    .groupby("simulation_batch")
+    .size()
+)
+
+
+if (
+    batch_sizes < MIN_BATCH_ROWS
+).any():
+
+    raise ValueError(
+        "One or more batches contain fewer "
+        f"than {MIN_BATCH_ROWS} rows."
+    )
+
+
+if (
+    batch_sizes > MAX_BATCH_ROWS
+).any():
+
+    raise ValueError(
+        "One or more batches contain more "
+        f"than {MAX_BATCH_ROWS} rows."
+    )
 
 
 # =========================================================
 # ORGANISE FINAL COLUMNS
 # =========================================================
 
-# These columns describe the simulation itself.
 metadata_columns = [
+
     "simulation_batch",
+
     "simulation_time",
+
     "row_in_batch",
+
     "device",
+
     "traffic_type",
+
     "attack_scenario",
+
     "source_file"
+
 ]
 
-# sim_window was only used internally to create the
-# 10-second batches, so it is removed from the final CSV.
+
 helper_columns = {
     "sim_window"
 }
 
-# Keep the simulation metadata first, followed by all
-# original dataset features.
+
 simulation = simulation[
     metadata_columns
     + [
+
         column
+
         for column in simulation.columns
+
         if column not in metadata_columns
+
         and column not in helper_columns
+
     ]
 ]
 
@@ -434,10 +1151,6 @@ simulation = simulation[
 # =========================================================
 # CREATE BATCH SUMMARY
 # =========================================================
-
-# This CSV is NOT used as ML input.
-# It is only a quick summary showing what happens in
-# each simulation batch.
 
 summary = (
     simulation
@@ -449,35 +1162,76 @@ summary = (
         as_index=False
     )
     .agg(
+
         total_rows=(
             "device",
             "size"
         ),
+
         benign_rows=(
             "traffic_type",
-            lambda s: (s == "benign").sum()
+            lambda s:
+                (s == "benign").sum()
         ),
+
         attack_rows=(
             "traffic_type",
-            lambda s: (s == "attack").sum()
+            lambda s:
+                (s == "attack").sum()
         ),
+
         devices=(
             "device",
-            lambda s: ", ".join(
-                sorted(set(s))
-            )
-        ),
-        attack_devices=(
-            "attack_scenario",
-            lambda s: ", ".join(
-                sorted(
-                    set(
-                        x for x in s
-                        if x != "normal"
+            lambda s:
+                ", ".join(
+                    sorted(
+                        set(s)
                     )
                 )
-            )
+        ),
+
+        attack_devices=(
+            "device",
+            lambda s:
+                ", ".join(
+                    sorted(
+                        set(
+
+                            simulation.loc[
+                                s.index,
+                                "device"
+                            ][
+
+                                simulation.loc[
+                                    s.index,
+                                    "traffic_type"
+                                ] == "attack"
+
+                            ]
+
+                        )
+                    )
+                )
+        ),
+
+        attack_scenarios=(
+            "attack_scenario",
+            lambda s:
+                ", ".join(
+                    sorted(
+                        set(
+
+                            x
+
+                            for x in s
+
+                            if x != "normal"
+
+                        )
+                    )
+                )
         )
+
     )
 )
 
@@ -493,14 +1247,8 @@ SIMULATION_DIR.mkdir(
 
 
 # =========================================================
-# SAVE ALL 3 CSV FILES
+# SAVE OUTPUT FILES
 # =========================================================
-
-# 1. simulation_timeline.csv
-#
-# MAIN SIMULATION FILE.
-# Contains the actual normal and attack traffic that will
-# be processed by the supervised model and Isolation Forests.
 
 simulation.to_csv(
     OUTPUT_FILE,
@@ -508,24 +1256,11 @@ simulation.to_csv(
 )
 
 
-# 2. simulation_batch_summary.csv
-#
-# SUMMARY FILE.
-# Shows what each 10-second batch contains, such as the
-# number of benign/attack observations and affected devices.
-
 summary.to_csv(
     SUMMARY_FILE,
     index=False
 )
 
-
-# 3. simulation_10s_traffic_stats.csv
-#
-# TRAFFIC STATISTICS FILE.
-# Shows the natural traffic amount for each device within
-# 10-second windows. It helps explain how the batch sizes
-# for the simulation were chosen.
 
 stats.to_csv(
     STATS_FILE,
@@ -537,21 +1272,242 @@ stats.to_csv(
 # DISPLAY RESULTS
 # =========================================================
 
-print("\n========================================")
-print("Natural 10-second traffic statistics")
-print("========================================")
-print(stats.to_string(index=False))
+print(
+    "\n========================================"
+)
 
-print("\n========================================")
-print("Simulation batch summary")
-print("========================================")
-print(summary.to_string(index=False))
+print(
+    "Natural 10-second traffic statistics"
+)
 
-print("\n========================================")
-print("Simulation files created")
-print("========================================")
-print(f"1. {OUTPUT_FILE}")
-print(f"2. {SUMMARY_FILE}")
-print(f"3. {STATS_FILE}")
+print(
+    "========================================"
+)
 
-print("\nSimulation generation complete!")
+
+print(
+    stats.to_string(
+        index=False
+    )
+)
+
+
+# =========================================================
+# SIMULATION CONFIGURATION
+# =========================================================
+
+print(
+    "\n========================================"
+)
+
+print(
+    "Simulation configuration"
+)
+
+print(
+    "========================================"
+)
+
+
+print(
+    f"Number of batches: "
+    f"{DEMO_WINDOWS}"
+)
+
+
+print(
+    f"Rows per batch: "
+    f"{MIN_BATCH_ROWS}-{MAX_BATCH_ROWS}"
+)
+
+
+print(
+    f"Total simulation rows: "
+    f"{len(simulation)}"
+)
+
+
+print(
+    f"Total benign rows: "
+    f"{(
+        simulation["traffic_type"]
+        == "benign"
+    ).sum()}"
+)
+
+
+print(
+    f"Total attack rows: "
+    f"{(
+        simulation["traffic_type"]
+        == "attack"
+    ).sum()}"
+)
+
+
+# =========================================================
+# ATTACK OBSERVATIONS BY DEVICE
+# =========================================================
+
+print(
+    "\n========================================"
+)
+
+print(
+    "Attack observations by device"
+)
+
+print(
+    "========================================"
+)
+
+
+attack_device_counts = (
+    simulation[
+        simulation["traffic_type"]
+        == "attack"
+    ]["device"]
+    .value_counts()
+    .reindex(
+        TARGET_DEVICES,
+        fill_value=0
+    )
+)
+
+
+print(
+    attack_device_counts.to_string()
+)
+
+
+# =========================================================
+# ATTACK OBSERVATIONS BY SOURCE
+# =========================================================
+
+print(
+    "\n========================================"
+)
+
+print(
+    "Attack observations by source"
+)
+
+print(
+    "========================================"
+)
+
+
+attack_source_counts = (
+    simulation[
+        simulation["traffic_type"]
+        == "attack"
+    ]["source_file"]
+    .value_counts()
+)
+
+
+print(
+    attack_source_counts.to_string()
+)
+
+
+# =========================================================
+# SIMULATION BATCH SUMMARY
+# =========================================================
+
+print(
+    "\n========================================"
+)
+
+print(
+    "Simulation batch summary"
+)
+
+print(
+    "========================================"
+)
+
+
+print(
+    summary.to_string(
+        index=False
+    )
+)
+
+
+# =========================================================
+# BATCH SIZE STATISTICS
+# =========================================================
+
+print(
+    "\n========================================"
+)
+
+print(
+    "Batch size statistics"
+)
+
+print(
+    "========================================"
+)
+
+
+print(
+    f"Minimum batch size: "
+    f"{batch_sizes.min()}"
+)
+
+
+print(
+    f"Maximum batch size: "
+    f"{batch_sizes.max()}"
+)
+
+
+print(
+    f"Mean batch size: "
+    f"{batch_sizes.mean():.2f}"
+)
+
+
+print(
+    f"Median batch size: "
+    f"{batch_sizes.median():.2f}"
+)
+
+
+# =========================================================
+# OUTPUT FILES
+# =========================================================
+
+print(
+    "\n========================================"
+)
+
+print(
+    "Simulation files created"
+)
+
+print(
+    "========================================"
+)
+
+
+print(
+    f"1. {OUTPUT_FILE}"
+)
+
+
+print(
+    f"2. {SUMMARY_FILE}"
+)
+
+
+print(
+    f"3. {STATS_FILE}"
+)
+
+
+print(
+    "\nSimulation generation complete!"
+)
