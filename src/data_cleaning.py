@@ -28,7 +28,8 @@ def remove_identification_cols(df: pd.DataFrame):
     This prevents the model from deriving the device's identity directly from these features.
     Instead, the model should focus on identifying devices from their network behaviour.
     """
-    return df.drop(columns=IDENTIFICATION_COLS)
+    # Ignore columns that were already removed during earlier cleaning steps.
+    return df.drop(columns=IDENTIFICATION_COLS, errors="ignore")
 
 def remove_high_missing_cols(df: pd.DataFrame):
     """

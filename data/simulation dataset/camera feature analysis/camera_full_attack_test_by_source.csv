@@ -1,0 +1,11 @@
+source_file,observations,detected_anomaly,missed_normal,TPR_percent
+C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT3164\CIC-IoT-DIAD2024\Behaviour Based Feature\Attacks\Chosen attacks\Testing_Purposes\Dos\DoS-SYN_Flood\DoS-SYN_Flood4.csv,14,14,0,100.0
+C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT3164\CIC-IoT-DIAD2024\Behaviour Based Feature\Attacks\Chosen attacks\Testing_Purposes\Dos\DoS-SYN_Flood\DoS-SYN_Flood6.csv,30,30,0,100.0
+C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT3164\CIC-IoT-DIAD2024\Behaviour Based Feature\Attacks\Chosen attacks\Testing_Purposes\Dos\DoS-UDP_Flood\DoS-UDP_Flood16.csv,11,11,0,100.0
+C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT3164\CIC-IoT-DIAD2024\Behaviour Based Feature\Attacks\Chosen attacks\Testing_Purposes\Dos\DoS-TCP_Flood\DoS-TCP_Flood6.csv,17,17,0,100.0
+C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT3164\CIC-IoT-DIAD2024\Behaviour Based Feature\Attacks\Chosen attacks\Testing_Purposes\Dos\DoS-TCP_Flood\DoS-TCP_Flood7.csv,11,11,0,100.0
+C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT3164\CIC-IoT-DIAD2024\Behaviour Based Feature\Attacks\Chosen attacks\Testing_Purposes\Dos\DoS-TCP_Flood\DoS-TCP_Flood8.csv,8,8,0,100.0
+C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT3164\CIC-IoT-DIAD2024\Behaviour Based Feature\Attacks\Chosen attacks\Testing_Purposes\Dos\DoS-UDP_Flood\DoS-UDP_Flood12.csv,50,23,27,46.0
+C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT3164\CIC-IoT-DIAD2024\Behaviour Based Feature\Attacks\Chosen attacks\Testing_Purposes\Dos\DoS-HTTP_Flood\DoS-HTTP_Flood1.csv,110,35,75,31.818181818181817
+C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT3164\CIC-IoT-DIAD2024\Behaviour Based Feature\Attacks\Chosen attacks\Testing_Purposes\Spoofing\MITM-ArpSpoofing\MITM-ArpSpoofing1.csv,370,52,318,14.054054054054054
+C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT3164\CIC-IoT-DIAD2024\Behaviour Based Feature\Attacks\Chosen attacks\Testing_Purposes\Dos\DoS-UDP_Flood\DoS-UDP_Flood10.csv,2,0,2,0.0

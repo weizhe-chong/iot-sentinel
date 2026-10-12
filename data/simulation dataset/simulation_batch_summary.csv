@@ -1,13 +1,41 @@
-simulation_batch,simulation_time,total_rows,benign_rows,attack_rows,devices,attack_devices
-1,0,2,2,0,LIFX Lightbulb,
-2,10,10,8,2,"Amazon Plug, TP-Link Tapo Camera","Amazon Plug, TP-Link Tapo Camera"
-3,20,28,26,2,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","LIFX Lightbulb, TP-Link Tapo Camera"
-4,30,7,6,1,"LIFX Lightbulb, TP-Link Tapo Camera",LIFX Lightbulb
-5,40,5,3,2,"Amazon Plug, TP-Link Tapo Camera","Amazon Plug, TP-Link Tapo Camera"
-6,50,4,4,0,LIFX Lightbulb,
-7,60,3,2,1,"Amazon Plug, LIFX Lightbulb",Amazon Plug
-8,70,2,2,0,Amazon Plug,
-9,80,28,26,2,"LIFX Lightbulb, TP-Link Tapo Camera","LIFX Lightbulb, TP-Link Tapo Camera"
-10,90,8,8,0,TP-Link Tapo Camera,
-11,100,3,2,1,Amazon Plug,Amazon Plug
-12,110,4,3,1,"Amazon Plug, TP-Link Tapo Camera",TP-Link Tapo Camera
+simulation_batch,simulation_time,total_rows,benign_rows,attack_rows,devices,attack_devices,attack_scenarios
+1,0,10,10,0,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera",,
+2,10,29,26,3,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","Amazon Plug, TP-Link Tapo Camera","DoS-SYN_Flood6, DoS-TCP_Flood7, DoS-UDP_Flood10"
+3,20,20,15,5,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","DoS-SYN_Flood6, DoS-TCP_Flood7, DoS-TCP_Flood8, DoS-UDP_Flood12"
+4,30,13,10,3,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","Amazon Plug, TP-Link Tapo Camera","DoS-TCP_Flood7, DoS-UDP_Flood10, DoS-UDP_Flood16"
+5,40,35,31,4,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","LIFX Lightbulb, TP-Link Tapo Camera","DoS-SYN_Flood6, DoS-TCP_Flood6"
+6,50,28,28,0,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera",,
+7,60,30,27,3,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","LIFX Lightbulb, TP-Link Tapo Camera","DoS-TCP_Flood6, DoS-TCP_Flood7, DoS-UDP_Flood16"
+8,70,31,28,3,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","Amazon Plug, TP-Link Tapo Camera","DoS-SYN_Flood6, DoS-TCP_Flood8, DoS-UDP_Flood10"
+9,80,18,13,5,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","DoS-SYN_Flood6, DoS-UDP_Flood10, DoS-UDP_Flood12"
+10,90,26,23,3,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","Amazon Plug, TP-Link Tapo Camera","DoS-SYN_Flood4, DoS-TCP_Flood7, DoS-TCP_Flood8"
+11,100,23,23,0,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera",,
+12,110,20,17,3,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","DoS-SYN_Flood6, DoS-TCP_Flood8"
+13,120,23,20,3,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","LIFX Lightbulb, TP-Link Tapo Camera","DoS-SYN_Flood4, DoS-SYN_Flood6"
+14,130,32,29,3,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","Amazon Plug, TP-Link Tapo Camera","DoS-TCP_Flood6, DoS-TCP_Flood7, DoS-UDP_Flood12"
+15,140,25,20,5,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","DoS-SYN_Flood6, DoS-TCP_Flood6, DoS-TCP_Flood7, DoS-UDP_Flood14"
+16,150,17,17,0,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera",,
+17,160,11,8,3,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","LIFX Lightbulb, TP-Link Tapo Camera","DoS-SYN_Flood6, DoS-TCP_Flood6, DoS-UDP_Flood12"
+18,170,33,27,6,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","DoS-SYN_Flood4, DoS-SYN_Flood6, DoS-UDP_Flood10, DoS-UDP_Flood12"
+19,180,13,11,2,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","LIFX Lightbulb, TP-Link Tapo Camera",DoS-SYN_Flood6
+20,190,21,18,3,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","Amazon Plug, TP-Link Tapo Camera","DoS-SYN_Flood6, DoS-UDP_Flood12"
+21,200,12,12,0,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera",,
+22,210,28,24,4,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","Amazon Plug, TP-Link Tapo Camera","DoS-SYN_Flood4, DoS-TCP_Flood7, DoS-UDP_Flood12, DoS-UDP_Flood16"
+23,220,28,25,3,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","LIFX Lightbulb, TP-Link Tapo Camera","DoS-SYN_Flood6, DoS-UDP_Flood12"
+24,230,19,15,4,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","DoS-SYN_Flood6, DoS-UDP_Flood10, DoS-UDP_Flood12"
+25,240,11,8,3,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","LIFX Lightbulb, TP-Link Tapo Camera",DoS-SYN_Flood6
+26,250,13,13,0,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera",,
+27,260,20,16,4,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","DoS-SYN_Flood6, DoS-UDP_Flood10"
+28,270,17,14,3,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","Amazon Plug, TP-Link Tapo Camera","DoS-SYN_Flood6, DoS-UDP_Flood16"
+29,280,26,23,3,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","LIFX Lightbulb, TP-Link Tapo Camera","DoS-SYN_Flood6, DoS-TCP_Flood7"
+30,290,14,8,6,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","DoS-SYN_Flood4, DoS-SYN_Flood6, DoS-TCP_Flood6, DoS-UDP_Flood14"
+31,300,10,10,0,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera",,
+32,310,16,12,4,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","Amazon Plug, TP-Link Tapo Camera","DoS-TCP_Flood6, DoS-UDP_Flood10, DoS-UDP_Flood12, DoS-UDP_Flood14"
+33,320,20,15,5,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","DoS-SYN_Flood4, DoS-SYN_Flood6, DoS-UDP_Flood12"
+34,330,33,31,2,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","Amazon Plug, TP-Link Tapo Camera","DoS-SYN_Flood6, DoS-TCP_Flood7"
+35,340,27,24,3,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","LIFX Lightbulb, TP-Link Tapo Camera","DoS-SYN_Flood6, DoS-TCP_Flood8, DoS-UDP_Flood12"
+36,350,31,31,0,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera",,
+37,360,13,10,3,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","LIFX Lightbulb, TP-Link Tapo Camera","DoS-SYN_Flood6, DoS-TCP_Flood6, DoS-UDP_Flood10"
+38,370,30,26,4,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","Amazon Plug, TP-Link Tapo Camera","DoS-SYN_Flood4, DoS-TCP_Flood8, DoS-UDP_Flood10"
+39,380,26,22,4,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","DoS-SYN_Flood6, DoS-UDP_Flood10, DoS-UDP_Flood12"
+40,390,29,26,3,"Amazon Plug, LIFX Lightbulb, TP-Link Tapo Camera","Amazon Plug, TP-Link Tapo Camera","DoS-TCP_Flood6, DoS-TCP_Flood7, DoS-UDP_Flood16"
