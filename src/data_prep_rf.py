@@ -1,24 +1,14 @@
 """
-Builds the 4-class dataset: 3 known devices + a curated 'Unknown' class.
-Reuses filter_files() from data_prep.py.
+Prepare the datasets used to train and check the four-class Random Forest.
 
-Fixes applied in this version:
-  - Train/held-out split now happens at the DEVICE FAMILY level (normalized name,
-    stripping unit-number suffixes like "(1)/(2)/(3)" and casing differences), so
-    multiple units of the same model stay entirely on one side of the split.
-    Without this, e.g. "GoSund Smart Plug WP2 (1)" in held-out and "(2)/(3)" in
-    train means held-out isn't testing a genuinely novel device.
-  - Unknown-train row budget is now sized relative to the known classes' actual
-    total, not a flat per-device cap. A flat 4500-row cap across ~48 train
-    devices produced 166k Unknown rows against ~8k known rows combined --
-    a ~20x imbalance that would push the model toward always predicting Unknown.
-  - Known-devices CSV path uses PROJECT_ROOT instead of a machine-specific
-    absolute path, so it runs on any teammate's machine.
+The training pool contains the three known devices plus sampled traffic
+labelled as "Unknown". Separate device families are held out for an
+unseen-device check.
 
-Outputs:
-  - composed_train_pool.csv : filtered_benign_devices.csv (3 known) + capped Unknown-train sample
-  - unknown_heldout.csv     : Unknown-test devices, held out entirely from training
-  - device_family_split.csv : which family each device landed in, train or heldout (for review)
+Outputs in data/processed/:
+- composed_train_pool.csv: data used to train the final model
+- unknown_heldout.csv: data from device families excluded from training
+- device_family_split.csv: record of the family-level split
 """
 
 import re
@@ -27,11 +17,15 @@ from pathlib import Path
 import pandas as pd
 import numpy as np
 
+# Resolve project folders relative to this script.
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+# Import the shared helper that filters raw CSV files by device label.
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 from data_prep import filter_files
 
 RANDOM_SEED = 42
+# Folder containing the raw benign-traffic CSV files; update for your machine.
 # Modification: Using my own local directory for the raw data files. - Asher
 RAW_DIR = Path(r"C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT3164\CIC-IoT-DIAD2024\Behaviour Based Feature\Benign\Training")
 #RAW_DIR = PROJECT_ROOT / "data" / "raw"
@@ -43,14 +37,13 @@ TARGET_DEVICES = ['TP-Link Tapo Camera', 'LIFX Lightbulb', 'Amazon Plug']
 
 HELDOUT_FRACTION = 0.3   # ~30% of FAMILIES (not raw devices) reserved for generalization test
 
-# How large Unknown-train should be relative to the combined known-class total.
-# 1.0 = roughly matched size; raise toward ~2-3x only if the model ends up
-# over-predicting the 3 known classes instead, and re-check per-class recall either way.
+# Target Unknown rows relative to the combined number of known-device rows.
 UNKNOWN_TOTAL_RATIO = 1.0
 
 MAC_PATTERN = re.compile(r"^[0-9a-f]{2}(:[0-9a-f]{2}){5}$", re.IGNORECASE)
 
 
+# Treat numbered units and casing variants of a product as one device family.
 def normalize_family(device_name: str) -> str:
     """Collapse unit-number suffixes and casing so e.g. 'GoSund Smart Plug WP2 (1)'
     and 'Gosund Smart Plug WP2 (2)' map to the same family."""
@@ -60,6 +53,7 @@ def normalize_family(device_name: str) -> str:
     return name
 
 
+# Optional helper function to inspect how many rows are available for each device.
 def exploration():
     # Total unique devices across raw files: 72
     # Devices available for 'Unknown' pool: 69
@@ -87,17 +81,18 @@ def exploration():
     other_devices.to_csv(PROCESSED_DIR / "other_device_counts.csv")
 
 
+# Main workflow: prepare the training data and the separate held-out data.
 def main():
     rng = np.random.default_rng(RANDOM_SEED)
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
 
-    # load the 3 known devices, which are already filtered and labeled in filtered_benign_devices.csv
+    # Load the three known-device classes prepared in the earlier data-preparation step.
     known = pd.read_csv(FILTERED_3_DEVICE_CSV, low_memory=False)
     known_total = len(known)
     print(f"Known classes total: {known_total:,} rows -> "
           f"{known[DEVICE_COL].value_counts().to_dict()}")
 
-    # Step 1: get the list of every "other" device across all raw files
+    # 1. Collect all device labels in the raw files, excluding the three known classes.
     all_devices = set()
     # Modification: Using my own local directory for the raw data files. - Asher
     for f in sorted(RAW_DIR.glob("*.csv")):
@@ -105,7 +100,7 @@ def main():
         all_devices.update(pd.read_csv(f, usecols=[DEVICE_COL])[DEVICE_COL].unique())
     other_devices = sorted(all_devices - set(TARGET_DEVICES))
 
-    # flag devices labeled by raw MAC address instead of a real name, to review manually later
+    # Flag labels that look like MAC addresses so they can be reviewed manually.
     raw_mac_devices = [d for d in other_devices if MAC_PATTERN.match(d)]
     if raw_mac_devices:
         print(f"\nNOTE: {len(raw_mac_devices)} devices are raw MAC addresses, not model names:")
@@ -113,7 +108,8 @@ def main():
             print(f"  {d}")
         print("Review these manually -- they may be unlabeled duplicates of a named device above.")
 
-    # Step 2: group into families so multi-unit product lines stay on one side of the split. 
+
+    # 2. Group related device labels so units from the same family stay together.
     # Refer to normalize_family() documentations for more information.
     families = {}
     for d in other_devices:
@@ -126,8 +122,8 @@ def main():
         for fam, members in multi_member.items():
             print(f"  {fam}: {members}")
 
-    # Step 3: split FAMILIES into train vs. held-out groups.
-    # This keeps every unit of the same product on the same side of the split.
+
+    # 3. Split by family to keep related units out of both training and held-out sets.
     family_names = list(families.keys())
     rng.shuffle(family_names)
     n_heldout = int(len(family_names) * HELDOUT_FRACTION)
@@ -139,21 +135,21 @@ def main():
     print(f"\nFamilies: {len(train_families)} train / {len(heldout_families)} held out")
     print(f"Devices:  {len(train_devices)} train / {len(heldout_devices)} held out")
 
-    # Save the splits into CSV
+    # Save the split assignments so they can be reviewed later.
     split_review = pd.concat([
         pd.DataFrame({"device": train_devices, "family": [normalize_family(d) for d in train_devices], "split": "train"}),
         pd.DataFrame({"device": heldout_devices, "family": [normalize_family(d) for d in heldout_devices], "split": "heldout"}),
     ], ignore_index=True)
     split_review.to_csv(PROCESSED_DIR / "device_family_split.csv", index=False)
 
-    # Step 4: Work out how many rows per device to keep, ensuring Unknown doesn't dominate the 3 known classes combined.
-    # --- Unknown-train: budget sized relative to the known-class total ---
+
+    # 4. Set the Unknown-row budget relative to the combined number of known-device rows.
     target_unknown_total = int(known_total * UNKNOWN_TOTAL_RATIO)
     rows_per_device = max(1, target_unknown_total // len(train_devices))
     print(f"\nTarget Unknown-train total: {target_unknown_total:,} rows "
           f"({rows_per_device:,} rows/device across {len(train_devices)} devices)")
 
-    # pull rows from the raw files for the train devices, then cap each device to the calculated per-device limit
+    # Collect rows for training-side devices and sample up to the per-device limit.
     # Modification: Using my own local directory for the raw data files. - Asher
     unknown_train_raw = filter_files(RAW_DIR, train_devices, pattern="*.csv", verbose=False)
     #unknown_train_raw = filter_files(RAW_DIR, train_devices, pattern="BenignTraffic*.csv", verbose=False)
@@ -161,18 +157,16 @@ def main():
         unknown_train_raw.groupby(DEVICE_COL, group_keys=False)
         .apply(lambda g: g.sample(n=min(len(g), rows_per_device), random_state=RANDOM_SEED))
     )
-    capped[DEVICE_COL] = "Unknown"  # relabel to Unknown
+    capped[DEVICE_COL] = "Unknown"  # Use one shared label for all these devices.
     print(f"Unknown-train rows after per-device cap: {len(capped):,}")
 
-    # combine the known devices with the capped Unknown-train sample, and save to CSV
+    # Combine known-device rows and sampled Unknown rows to create the training pool.
     composed_train_pool = pd.concat([known, capped], ignore_index=True)
     composed_train_pool.to_csv(PROCESSED_DIR / "composed_train_pool.csv", index=False)
     print(f"composed_train_pool.csv written: {len(composed_train_pool):,} rows, "
           f"classes: {composed_train_pool[DEVICE_COL].value_counts().to_dict()}")
 
-    # Step 5: build the held-out set from the devices set aside in Step 3
-    # This will not be touched by the training process
-    # --- Unknown held-out: kept raw and unsampled, for the generalization check ---
+    # 5. Collect rows from the held-out device families; these are not used for training.
     # Modification: Using my own local directory for the raw data files. - Asher
     heldout_raw = filter_files(RAW_DIR, heldout_devices, pattern="*.csv", verbose=False)
     #heldout_raw = filter_files(RAW_DIR, heldout_devices, pattern="BenignTraffic*.csv", verbose=False)
