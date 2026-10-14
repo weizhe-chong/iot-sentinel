@@ -29,7 +29,16 @@ RANDOM_SEED = 42
 # Modification: Using my own local directory for the raw data files. - Asher
 RAW_DIR = Path(r"C:\Users\Joon\OneDrive\Desktop\Degree\Year 3 Sem 2\FIT3164\CIC-IoT-DIAD2024\Behaviour Based Feature\Benign\Training")
 #RAW_DIR = PROJECT_ROOT / "data" / "raw"
-FILTERED_3_DEVICE_CSV = PROJECT_ROOT / "data" / "filtered_benign_devices.csv"
+#FILTERED_3_DEVICE_CSV = PROJECT_ROOT / "data" / "filtered_benign_devices.csv"
+
+# CHANGES 14/10/26 - ASHER
+FILTERED_BENIGN_CSV = (
+    PROJECT_ROOT / "data" / "filtered_benign_devices.csv"
+)
+FILTERED_ATTACK_CSV = (
+    PROJECT_ROOT / "data" / "filtered_attack_devices.csv"
+)
+
 PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
 
 DEVICE_COL = "device_mac"
@@ -86,11 +95,55 @@ def main():
     rng = np.random.default_rng(RANDOM_SEED)
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Load the three known-device classes prepared in the earlier data-preparation step.
-    known = pd.read_csv(FILTERED_3_DEVICE_CSV, low_memory=False)
+    # # Load the three known-device classes prepared in the earlier data-preparation step.
+    # known = pd.read_csv(FILTERED_3_DEVICE_CSV, low_memory=False)
+    # known_total = len(known)
+    # print(f"Known classes total: {known_total:,} rows -> "
+    #       f"{known[DEVICE_COL].value_counts().to_dict()}")
+    
+    # CHANGES 14/10/26 - ASHER
+    # Load the known-device benign and attack datasets.
+    benign = pd.read_csv(FILTERED_BENIGN_CSV,low_memory=False)
+    attack = pd.read_csv(FILTERED_ATTACK_CSV,low_memory=False)
+
+    # Combine benign and attack traffic for the known-device training pool.
+    known = pd.concat([benign,attack],ignore_index=True)
     known_total = len(known)
-    print(f"Known classes total: {known_total:,} rows -> "
-          f"{known[DEVICE_COL].value_counts().to_dict()}")
+
+    print(
+        f"Known classes total: {known_total:,} rows -> "
+        f"{known[DEVICE_COL].value_counts().to_dict()}"
+    )
+    
+    # Create a separate reference-only metadata dataset.
+    #
+    # This does NOT modify the original filtered CSVs.
+    # This dataset is NOT used for Random Forest training.
+
+    benign_metadata = benign.copy()
+    attack_metadata = attack.copy()
+
+    benign_metadata["traffic_type"] = "benign"
+    attack_metadata["traffic_type"] = "attack"
+
+    mixed_devices_metadata = pd.concat(
+        [
+            benign_metadata,
+            attack_metadata
+        ],
+        ignore_index=True
+    )
+
+    mixed_devices_metadata.to_csv(
+        PROCESSED_DIR / "mixed_devices_metadata.csv",
+        index=False
+    )
+
+    print(
+        f"Reference metadata dataset written: "
+        f"{PROCESSED_DIR / 'mixed_devices_metadata.csv'}"
+    )
+    # CHANGES DONE
 
     # 1. Collect all device labels in the raw files, excluding the three known classes.
     all_devices = set()

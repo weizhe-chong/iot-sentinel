@@ -8,6 +8,7 @@ import numpy as np
 # SIMULATION DATASET APPROACH
 # =========================================================
 #
+# THIS SCRIPT BUILDS THE SIMULATION DATASET -> simulation_timeline.csv
 # The simulation uses filtered benign and attack traffic
 # from the three target IoT devices:
 #   - TP-Link Tapo Camera
