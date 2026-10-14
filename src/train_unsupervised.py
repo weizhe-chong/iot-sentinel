@@ -233,19 +233,22 @@ def get_model(x_train: pd.DataFrame, numerical_cols: list = None, contamination=
 
 model_lightbulb = get_model(x_train_lightbulb, contamination=0.075)
 model_plug = get_model(x_train_plug, contamination=0.05)
-
+model_camera = get_model(x_train_camera, contamination=0.05)
 
 # Train the forest model on the feature training set only
 model_lightbulb.fit(x_train_lightbulb)
 model_plug.fit(x_train_plug)
+model_camera.fit(x_train_camera)
 
 # Get predictions
 predictions_lightbulb = model_lightbulb.predict(x_test_lightbulb)
 predictions_plug = model_plug.predict(x_test_plug)
+predictions_camera = model_camera.predict(x_test_camera)
 
 # Predictions for attack data
 predictions_attack_lightbulb = model_lightbulb.predict(x_attack_lightbulb)
 predictions_attack_plug = model_plug.predict(x_attack_plug)
+predictions_attack_camera = model_plug.predict(x_attack_camera)
 
 # Count number of normal and anomalous predictions
 def get_pred_counts(predictions):
@@ -279,6 +282,9 @@ print(false_positive_rate(predictions_lightbulb))
 print('\nSmart Plug:')
 print(get_pred_counts(predictions_plug))
 print(false_positive_rate(predictions_plug))
+print('\nCamera:')
+print(get_pred_counts(predictions_camera))
+print(false_positive_rate(predictions_camera))
 
 # Results for the attack test set (TPR)
 print('\n\nResults for the attack test set (TPR):')
@@ -288,6 +294,9 @@ print(true_positive_rate(predictions_attack_lightbulb))
 print('\nSmart Plug:')
 print(get_pred_counts(predictions_attack_plug))
 print(true_positive_rate(predictions_attack_plug))
+print('\nCamera:')
+print(get_pred_counts(predictions_attack_camera))
+print(true_positive_rate(predictions_attack_camera))
 
 
 def contamination_test(x_train, x_test_benign, x_test_attack, contamination_values, numerical_cols=None):
@@ -402,6 +411,9 @@ print('\nSmart Plug Contamination Test:')
 for result in contamination_test(x_train_plug, x_test_plug, x_attack_plug, contamination_values):
     print(f"Contamination: {result['contamination']}, FPR: {result['fpr']}, TPR: {result['tpr']}")
 
+print('\nCamera Contamination Test:')
+for result in contamination_test(x_train_camera, x_test_camera, x_attack_camera, contamination_values):
+    print(f"Contamination: {result['contamination']}, FPR: {result['fpr']}, TPR: {result['tpr']}")
 
 # =========================================================
 # AUC + EFFECT SIZE FEATURE SELECTION
@@ -647,9 +659,10 @@ def correlation_prune(
 #
 # The final attack test datasets are NOT used here.
 
+k = 11
 selected_features = get_top_features(
     camera_feature_ranking,
-    10,
+    k,
     method="effect"
 )
 
@@ -657,7 +670,7 @@ print("\n==============================================")
 print("FINAL CAMERA FEATURE SELECTION")
 print("==============================================")
 
-print(f"Top 10 before pruning: {len(selected_features)}")
+print(f"Top {k} before pruning: {len(selected_features)}")
 
 # Remove highly correlated features using benign training data only
 selected_features, removed_features = correlation_prune(
