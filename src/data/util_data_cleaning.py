@@ -7,9 +7,7 @@ IDENTIFICATION_COLS = [
     'src_mac', 'dst_mac',
     'src_ip', 'dst_ip',
     'tls_server', 'dns_server',
-    'device', 
-    'eth_src_oui', 'eth_dst_oui',
-    'source_file']
+    'eth_src_oui', 'eth_dst_oui']
 
 CATEGORICAL_COLS = ['handshake_version', 'highest_layer']
 
@@ -37,20 +35,6 @@ def remove_high_missing_cols(df: pd.DataFrame):
     missing values and being unsuitable for the model.
     """
     return df.drop(columns=HIGH_MISSING_COLS)
-
-def clean(df: pd.DataFrame):
-    """
-    Overall cleaning function to be imported and used in the model training files.
-    Returns the features (X) and target (y).
-    """
-    without_none = remove_cols_with_none(df)
-    without_iden = remove_identification_cols(without_none)
-    df = remove_high_missing_cols(without_iden)
-
-    x = df.drop(columns="device_mac")
-    y = df.device_mac
-
-    return x, y
 
 def get_numerical_cols(x: pd.DataFrame):
     """
