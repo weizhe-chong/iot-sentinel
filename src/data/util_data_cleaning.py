@@ -7,7 +7,7 @@ IDENTIFICATION_COLS = [
     'src_mac', 'dst_mac',
     'src_ip', 'dst_ip',
     'tls_server', 'dns_server',
-    'eth_src_oui', 'eth_dst_oui']
+    'eth_src_oui', 'eth_dst_oui', 'stream']
 
 CATEGORICAL_COLS = ['handshake_version', 'highest_layer']
 
