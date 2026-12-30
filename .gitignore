@@ -1,5 +1,4 @@
-data/raw/
+/data/
 .venv/
 __pycache__/
 .streamlit/secrets.toml
-data/processed/unknown_heldout.csv
