@@ -1,6 +1,6 @@
-import pandas as pd
 from pathlib import Path
-from util_data_cleaning import (remove_cols_with_none, 
+import pandas as pd
+from src.data.util_data_cleaning import (remove_cols_with_none, 
                                 remove_identification_cols, remove_high_missing_cols)
 
 DATA_DIR = Path().resolve() / 'data'
