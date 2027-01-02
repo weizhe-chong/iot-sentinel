@@ -4,10 +4,10 @@ from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 
 IDENTIFICATION_COLS = [
-    'src_mac', 'dst_mac',
+    'stream', 'src_mac', 'dst_mac',
     'src_ip', 'dst_ip',
     'tls_server', 'dns_server',
-    'eth_src_oui', 'eth_dst_oui', 'stream']
+    'eth_src_oui', 'eth_dst_oui']
 
 CATEGORICAL_COLS = ['handshake_version', 'highest_layer']
 
