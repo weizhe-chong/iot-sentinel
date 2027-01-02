@@ -40,7 +40,7 @@ from sklearn.metrics import classification_report
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
-from data_cleaning import clean, get_numerical_cols, get_preprocessor, get_imputer
+from data.util_data_cleaning import clean, get_numerical_cols, get_preprocessor, get_imputer
 
 RANDOM_SEED = 42
 PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"

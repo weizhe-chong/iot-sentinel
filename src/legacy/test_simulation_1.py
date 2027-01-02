@@ -12,7 +12,7 @@ import pandas as pd
 import joblib
 
 # Use the same cleaning method in both models
-from data_cleaning import clean
+from data.util_data_cleaning import clean
 
 
 # =========================================================

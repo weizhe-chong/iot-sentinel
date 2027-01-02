@@ -57,7 +57,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 # project-specific data-cleaning functions can be imported.
 
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
-from data_cleaning import clean, get_numerical_cols, get_preprocessor, get_imputer
+from data.util_data_cleaning import clean, get_numerical_cols, get_preprocessor, get_imputer
 
 
 # ============================================================
